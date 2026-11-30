@@ -145,9 +145,13 @@ class GbpPostController extends Controller
         // plan is expected to do. Callers can still pass with_images:false.
         $wantImages = array_key_exists('with_images', $data) ? (bool) $data['with_images'] : true;
 
-        // Brand kit (logo, colours, contact) — when set, posts get a branded,
-        // square marketing-graphic image instead of a plain photo.
-        $brand = (array) (\App\Models\GbpAutomation::forTenant($tenantId)->meta['brand'] ?? []);
+        // Brand kit (logo, colours, contact) for THIS location — so each location's
+        // posts use its own branding, not another location's. Falls back to the
+        // tenant-level kit only when the location has none set.
+        $brand = (array) (\App\Models\GbpAutomation::forLocation($tenantId, $location->id)->meta['brand'] ?? []);
+        if ($brand === []) {
+            $brand = (array) (\App\Models\GbpAutomation::forTenant($tenantId)->meta['brand'] ?? []);
+        }
 
         $created = [];
         $imagesMade = 0;

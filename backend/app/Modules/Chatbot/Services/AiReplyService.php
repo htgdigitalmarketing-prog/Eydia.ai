@@ -309,12 +309,19 @@ class AiReplyService
             return null;
         }
 
-        // Image-to-image is Gemini-only; prefer it when a reference is supplied.
-        if ($refBytes !== null && $this->keyFor('gemini')) {
-            return $this->callGeminiImage($prompt, $refBytes, $refMime);
-        }
+        // Respect the ACTIVE provider for images when it can make them, so the
+        // provider the admin chose (and loaded balance on) is the one charged.
         if ($active === 'openai' && $this->keyFor('openai')) {
             return $this->callOpenAIImage($prompt);
+        }
+        if ($active === 'gemini' && $this->keyFor('gemini')) {
+            return $this->callGeminiImage($prompt, $refBytes, $refMime);
+        }
+
+        // No image-capable active provider (e.g. Anthropic is active, or none):
+        // image-to-image prefers Gemini; otherwise use whichever key exists.
+        if ($refBytes !== null && $this->keyFor('gemini')) {
+            return $this->callGeminiImage($prompt, $refBytes, $refMime);
         }
         if ($this->keyFor('gemini')) {
             return $this->callGeminiImage($prompt, $refBytes, $refMime);
@@ -627,40 +634,57 @@ class AiReplyService
     {
         $key = $this->keyFor('openai');
         if (! $key) {
+            $this->lastError = 'No OpenAI API key set. Add it in Settings → AI Provider.';
+
             return null;
         }
 
-        try {
-            $res = Http::withToken($key)->timeout(90)->post(self::OPENAI_IMAGE_ENDPOINT, [
-                'model' => config('services.openai.image_model', 'gpt-image-1'),
-                'prompt' => $prompt,
-                'size' => '1024x1024',
-                'n' => 1,
-            ]);
-        } catch (\Throwable $e) {
-            Log::warning('OpenAI image generation failed: ' . $e->getMessage());
-            return null;
+        // Try the configured model first; if it is gpt-image-1 (which needs OpenAI
+        // organization verification) and fails, retry once with dall-e-3 which
+        // works on any funded account.
+        $configured = config('services.openai.image_model', 'gpt-image-1');
+        $models = array_values(array_unique([$configured, 'dall-e-3']));
+
+        foreach ($models as $model) {
+            try {
+                $res = Http::withToken($key)->timeout(90)->post(self::OPENAI_IMAGE_ENDPOINT, [
+                    'model' => $model,
+                    'prompt' => $prompt,
+                    'size' => '1024x1024',
+                    'n' => 1,
+                ]);
+            } catch (\Throwable $e) {
+                $this->lastError = 'OpenAI image request failed: ' . $e->getMessage();
+                Log::warning('OpenAI image generation failed: ' . $e->getMessage());
+                continue;
+            }
+
+            if ($res->failed()) {
+                $msg = $res->json('error.message') ?: ('HTTP ' . $res->status());
+                $this->lastError = "OpenAI image model \"{$model}\": {$msg}";
+                Log::warning('OpenAI image API error', ['status' => $res->status(), 'model' => $model, 'body' => $msg]);
+                continue; // try the next model (dall-e-3)
+            }
+
+            $b64 = $res->json('data.0.b64_json');
+            if ($b64) {
+                $this->recordImageUsage('openai', $model);
+
+                return 'data:image/png;base64,' . $b64;
+            }
+
+            // Some models (dall-e-3) return a hosted URL instead of base64.
+            $url = $res->json('data.0.url') ?: null;
+            if ($url) {
+                $this->recordImageUsage('openai', $model);
+
+                return $url;
+            }
+
+            $this->lastError = "OpenAI model \"{$model}\" returned no image.";
         }
 
-        if ($res->failed()) {
-            Log::warning('OpenAI image API error', ['status' => $res->status(), 'body' => $res->json('error.message')]);
-            return null;
-        }
-
-        $b64 = $res->json('data.0.b64_json');
-        if ($b64) {
-            $this->recordImageUsage('openai', config('services.openai.image_model', 'gpt-image-1'));
-
-            return 'data:image/png;base64,' . $b64;
-        }
-
-        // Some models (dall-e-3) return a hosted URL instead of base64.
-        $url = $res->json('data.0.url') ?: null;
-        if ($url) {
-            $this->recordImageUsage('openai', config('services.openai.image_model', 'gpt-image-1'));
-        }
-
-        return $url;
+        return null;
     }
 
     private function systemPrompt(Chatbot $chatbot): string

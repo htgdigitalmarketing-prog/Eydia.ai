@@ -1098,7 +1098,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
   const [planning, setPlanning] = useState(false);
   const [planCount, setPlanCount] = useState(2); // how many posts the AI content plan generates (custom)
 
-  const loadPosts = useCallback(() => { const t = getToken(); if (t) api.gbp.posts(t).then((r) => { setPosts(r.posts); setCounts(r.counts); }).catch(() => {}); }, []);
+  const loadPosts = useCallback(() => { const t = getToken(); if (t) api.gbp.posts(t, activeLoc ?? undefined).then((r) => { setPosts(r.posts); setCounts(r.counts); }).catch(() => {}); }, [activeLoc]);
   const loadPhotos = useCallback(() => { const t = getToken(); if (t) api.gbp.photos(t).then((r) => setPhotos(r.photos)).catch(() => {}); }, []);
   useEffect(() => { loadPosts(); loadPhotos(); }, [loadPosts, loadPhotos]);
 
@@ -1116,7 +1116,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
       // needs a Gemini/OpenAI image model (Settings → AI Provider); the response
       // says if any image could not be made and why. Cadence spreads n posts
       // across the week so it never exceeds the chosen count per week.
-      const r = await api.gbp.autoPlanPosts(t, { count: n, cadence_days: Math.max(1, Math.ceil(7 / n)), with_images: true });
+      const r = await api.gbp.autoPlanPosts(t, { count: n, cadence_days: Math.max(1, Math.ceil(7 / n)), with_images: true, location: activeLoc ?? undefined });
       setSub("posts"); setFilter("SCHEDULED"); loadPosts();
       toast(r.message || `${r.created} posts scheduled.`, "success");
     } catch (e) { toastError(e as ApiError); }
