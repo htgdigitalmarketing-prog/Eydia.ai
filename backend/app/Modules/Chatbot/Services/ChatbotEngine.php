@@ -234,7 +234,8 @@ class ChatbotEngine
                 $result = $this->messages->sendMediaFromUrl($phone, $to, $rule->response_type, $rule->media_url, $caption);
                 $icon = ['image' => '🖼️', 'video' => '🎬', 'document' => '📎'][$rule->response_type] ?? '📎';
                 $body = trim($caption) !== '' ? $caption : "{$icon} " . ucfirst($rule->response_type);
-                $this->recordOutbound($phone, $conversation, $contact, $body, $rule->response_type, $result);
+                $message = $this->recordOutbound($phone, $conversation, $contact, $body, $rule->response_type, $result);
+                $this->attachMedia($message, $phone->tenant_id, $rule->response_type, $rule->media_url, $caption);
             } catch (\Throwable $e) {
                 // Never leave the customer with no reply: send the caption + link
                 // as text and log the real reason so the admin can fix the file.
@@ -322,11 +323,11 @@ class ChatbotEngine
     }
 
     /** Log the bot's reply as an outbound message so it shows in the inbox. */
-    private function recordOutbound(WhatsappPhoneNumber $phone, Conversation $conversation, Contact $contact, string $body, string $type, array $result): void
+    private function recordOutbound(WhatsappPhoneNumber $phone, Conversation $conversation, Contact $contact, string $body, string $type, array $result): Message
     {
         $wamid = $this->messages->wamid($result);
 
-        Message::withoutGlobalScopes()->create([
+        $message = Message::withoutGlobalScopes()->create([
             'tenant_id' => $phone->tenant_id,
             'conversation_id' => $conversation->id,
             'contact_id' => $contact->id,
@@ -342,5 +343,46 @@ class ChatbotEngine
             'last_message_at' => now(),
             'last_message_preview' => Str::limit($body, 100),
         ]);
+
+        return $message;
+    }
+
+    /**
+     * Record a media attachment on the bot's outbound message so the file (e.g.
+     * the logo) renders in the inbox, not just the caption text. Works for our
+     * own public-disk uploads (the common case); external URLs are stored by
+     * reference only.
+     */
+    private function attachMedia(Message $message, int $tenantId, string $type, string $mediaUrl, ?string $caption): void
+    {
+        $storageDisk = null;
+        $storagePath = null;
+        $mime = null;
+
+        $marker = '/media/';
+        $pos = strpos($mediaUrl, $marker);
+        if ($pos !== false) {
+            $rel = urldecode((string) (parse_url(substr($mediaUrl, $pos + strlen($marker)), PHP_URL_PATH) ?: ''));
+            if ($rel !== '' && \Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
+                $storageDisk = 'public';
+                $storagePath = $rel;
+                $mime = \Illuminate\Support\Facades\Storage::disk('public')->mimeType($rel) ?: null;
+            }
+        }
+
+        try {
+            \App\Models\MessageAttachment::withoutGlobalScopes()->create([
+                'tenant_id' => $tenantId,
+                'message_id' => $message->id,
+                'type' => $type,
+                'mime_type' => $mime,
+                'file_name' => basename($storagePath ?? (parse_url($mediaUrl, PHP_URL_PATH) ?: 'file')),
+                'storage_disk' => $storageDisk,
+                'storage_path' => $storagePath,
+                'caption' => ($caption !== null && trim($caption) !== '') ? $caption : null,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('chatbot: could not record media attachment: ' . $e->getMessage());
+        }
     }
 }

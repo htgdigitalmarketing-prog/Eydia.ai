@@ -52,8 +52,35 @@ function ImagesTab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [postingId, setPostingId] = useState<string | null>(null);
 
   const activeLoc = getActiveLocationId() ?? undefined;
+
+  // Post a generated AI image straight to the active Google Business Profile.
+  async function postToGbp(m: AiMediaItem) {
+    const token = getToken();
+    if (!token) return;
+    if (!m.image_data) { setError("This image can't be posted."); return; }
+    if (!activeLoc) { setError("Connect a Google Business Profile location first (open Google Reviews / GBP), then try again."); return; }
+    const caption = (window.prompt("Caption for your Google Business Profile post:", m.prompt) ?? "").trim();
+    if (!caption) return;
+    setPostingId(m.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: caption, type: "STANDARD", image_url: m.image_data });
+      try {
+        await api.gbp.publishPost(token, post.id);
+        setNotice("✅ Posted to your Google Business Profile!");
+      } catch {
+        setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”.");
+      }
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setPostingId(null);
+    }
+  }
 
   const load = useCallback(async () => {
     const token = getToken();
@@ -173,7 +200,13 @@ function ImagesTab() {
               <p className="muted" style={{ fontSize: 12, margin: "8px 0 0", maxHeight: 48, overflow: "hidden" }}>{m.prompt}</p>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
                 <span className="muted" style={{ fontSize: 11 }}>{m.source === "fallback" ? "placeholder" : "AI"}</span>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {m.image_data && m.source !== "fallback" && (
+                    <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}
+                      disabled={postingId === m.id} onClick={() => postToGbp(m)}>
+                      {postingId === m.id ? "Posting…" : "📤 Post to GBP"}
+                    </button>
+                  )}
                   <a className="btn-mini" href={m.image_data ?? "#"} download={`ai-image-${m.id}.png`}>Download</a>
                   <button className="btn-mini" style={{ color: "#c53030" }} onClick={() => remove(m.id)}>Delete</button>
                 </div>

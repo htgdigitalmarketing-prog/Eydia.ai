@@ -80,6 +80,13 @@ function GbpDashboard() {
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
       <GbpConnectBar />
 
+      {/* Accounts & Locations — directly under the connection status, always visible. */}
+      {overview && (
+        <div style={{ marginBottom: 16 }}>
+          <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} />
+        </div>
+      )}
+
       <div style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--border)", marginBottom: 16, flexWrap: "wrap" }}>
         {TABS.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)}
@@ -102,6 +109,17 @@ function GbpDashboard() {
 }
 
 /* ---------------- Overview (rich dashboard) ---------------- */
+/** Which tab a Business-Health tile should open when clicked. */
+function healthTileTab(s: string): string | null {
+  const l = s.toLowerCase();
+  if (l.includes("review") || l.includes("rating") || l.includes("repl")) return "reviews";
+  if (l.includes("post") || l.includes("photo")) return "content";
+  if (l.includes("insight")) return "insights";
+  if (l.includes("website")) return "website";
+  if (l.includes("connection")) return "health";
+  return null;
+}
+
 const impactColor = (p: string) =>
   p === "critical" ? { fg: "#c53030", bg: "#fdecec" }
     : p === "high" ? { fg: "#b45309", bg: "#fef3e2" }
@@ -257,6 +275,8 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
               fontSize: 14, fontWeight: 800, cursor: busy ? "default" : "pointer", color: "#fff",
               background: syncStatus === "failed" ? "#dc2626" : "var(--brand-grad, var(--accent))",
               boxShadow: "0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent)", opacity: busy ? 0.85 : 1,
+              // Pulse to draw attention until the first successful sync of the session.
+              animation: (syncStatus === "idle" || syncStatus === "failed") ? "eydiaSyncPulse 1.8s ease-in-out infinite" : undefined,
             }}
             title="Sync the active business profile from Google"
           >
@@ -419,10 +439,6 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      {/* Accounts & Locations — pinned to the TOP; the dashboard below shows only
-          the ACTIVE location's data. */}
-      <AccountsLocations overview={overview} onSelectActive={onSelectActive} onReload={onReload} onSync={onSync} busy={busy} syncStatus={syncStatus} />
-
       {/* Hero */}
       <div className="gbp-hero">
         <div>
@@ -449,8 +465,12 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
         <div className="gbp-sub-grid">
           {(health?.sub_scores ?? []).map((sub) => {
             const pill = sub.score >= 70 ? { fg: "#0a7d47", bg: "#e7f7ef" } : sub.score >= 40 ? { fg: "#b45309", bg: "#fef3e2" } : { fg: "#c53030", bg: "#fdecec" };
+            const go = healthTileTab(`${sub.key} ${sub.label}`);
             return (
-              <div key={sub.key} className="gbp-sub-tile">
+              <div key={sub.key} className="gbp-sub-tile"
+                onClick={go ? () => onGoTab(go) : undefined}
+                style={{ cursor: go ? "pointer" : "default" }}
+                title={go ? "Open" : undefined}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   <span style={{ fontSize: 14 }}>{sub.icon}</span>
                   <span style={{ fontSize: 12, fontWeight: 700, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub.label}</span>
@@ -460,6 +480,7 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
                   <div style={{ height: "100%", width: `${Math.min(100, sub.score)}%`, background: sub.color ?? "var(--accent)", borderRadius: 4 }} />
                 </div>
                 <div className="muted" style={{ fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub.detail}</div>
+                {go && <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--accent)", marginTop: 6 }}>Open →</div>}
               </div>
             );
           })}

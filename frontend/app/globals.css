@@ -1360,6 +1360,7 @@ a:hover { text-decoration: underline; }
 
 /* ── Redesigned footer ── */
 @keyframes eydiaWaPulse { 0%,100%{ box-shadow:0 10px 26px rgba(18,140,126,.45) } 50%{ box-shadow:0 10px 26px rgba(18,140,126,.25), 0 0 0 12px rgba(37,211,102,0) } }
+@keyframes eydiaSyncPulse { 0%,100%{ box-shadow:0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); transform:translateY(0) } 50%{ box-shadow:0 10px 26px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent); transform:translateY(-1px) } }
 .lph-foot2 { background: #0f1b2d; color: #fff; padding: 54px 0 0; margin-top: 44px; }
 .lph-foot2-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr 1.3fr; gap: 30px; padding-bottom: 36px; }
 .lph-foot2-col h4 { font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: #fff; margin: 4px 0 12px; }
