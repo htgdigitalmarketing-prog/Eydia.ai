@@ -1044,6 +1044,8 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
   const [photos, setPhotos] = useState<GbpPhotoItem[]>([]);
   const [sub, setSub] = useState<"posts" | "photos" | "ai">("posts");
   const [filter, setFilter] = useState<"all" | "PUBLISHED" | "SCHEDULED" | "DRAFT">("all");
+  const [page, setPage] = useState(1);
+  const POSTS_PER_PAGE = 9;
   const [showPost, setShowPost] = useState(false);
   const [showPhoto, setShowPhoto] = useState(false);
   const [seed, setSeed] = useState<{ type?: string; summary?: string; image_url?: string } | null>(null);
@@ -1077,6 +1079,9 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
 
   const shownPosts = posts.filter((p) =>
     filter === "all" ? true : filter === "DRAFT" ? (p.status === "DRAFT" || p.status === "FAILED") : p.status === filter);
+  const pageCount = Math.max(1, Math.ceil(shownPosts.length / POSTS_PER_PAGE));
+  const pageSafe = Math.min(page, pageCount);
+  const pagePosts = shownPosts.slice((pageSafe - 1) * POSTS_PER_PAGE, pageSafe * POSTS_PER_PAGE);
 
   const subTabs = [
     { k: "posts", label: `Posts (${counts.total})` },
@@ -1130,7 +1135,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
       {sub === "posts" && <>
         <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
           {filters.map((f) => (
-            <button key={f.k} onClick={() => setFilter(f.k)}
+            <button key={f.k} onClick={() => { setFilter(f.k); setPage(1); }}
               style={{ padding: "6px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 600, border: "none",
                 background: filter === f.k ? "#eef1ff" : "transparent", color: filter === f.k ? "var(--accent)" : "var(--muted)" }}>{f.label}</button>
           ))}
@@ -1141,35 +1146,65 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
             <p className="muted" style={{ marginTop: 6 }}>No posts yet. Click “+ Add Post” to create your first update, offer, or event.</p>
           </div>
         ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            {shownPosts.map((p) => (
-              <div key={p.id} className="panel" style={{ padding: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <StatusBadge s={p.status} />
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)", background: "#eef1ff", padding: "2px 9px", borderRadius: 999 }}>{p.type === "STANDARD" ? "UPDATE" : p.type}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>{p.location?.name}</span>
-                    {p.status === "SCHEDULED" && p.scheduled_at && <span className="muted" style={{ fontSize: 12 }}>⏰ {fmtDate(p.scheduled_at)}</span>}
+          <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14, alignItems: "start" }}>
+            {pagePosts.map((p) => (
+              <div key={p.id} className="panel" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                {/* Full post image — never cropped */}
+                {p.image_url && (
+                  <div style={{ width: "100%", background: "#f3f4f8", display: "flex", alignItems: "center", justifyContent: "center", maxHeight: 240, overflow: "hidden" }}>
+                    <img src={p.image_url} alt="" style={{ width: "100%", maxHeight: 240, objectFit: "contain", display: "block" }} />
                   </div>
-                  <div style={{ display: "flex", gap: 6 }}>
+                )}
+                <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                    <StatusBadge s={p.status} />
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--accent)", background: "#eef1ff", padding: "2px 8px", borderRadius: 999 }}>{p.type === "STANDARD" ? "UPDATE" : p.type}</span>
+                  </div>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {p.location?.name}
+                    {p.status === "SCHEDULED" && p.scheduled_at && <> · ⏰ {fmtDate(p.scheduled_at)}</>}
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{p.summary}</p>
+                  {p.coupon_code && <div style={{ fontSize: 13 }}>🎟️ Coupon: <b>{p.coupon_code}</b></div>}
+                  {(p.event_start || p.event_end) && <div className="muted" style={{ fontSize: 12.5 }}>📅 {fmtDate(p.event_start)}{p.event_end ? ` → ${fmtDate(p.event_end)}` : ""}</div>}
+                  {p.terms && <div className="muted" style={{ fontSize: 12 }}>Terms: {p.terms}</div>}
+                  {p.cta_url && <div style={{ fontSize: 12.5, color: "var(--accent)", wordBreak: "break-all" }}>▸ Learn more → {p.cta_url}</div>}
+                  {p.status === "FAILED" && p.fail_reason && (
+                    <div style={{ fontSize: 12.5, color: "#c53030", background: "#fdecec", border: "1px solid #f5c6c6", borderRadius: 8, padding: "8px 11px" }}>
+                      ⚠️ {p.fail_reason}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 6, marginTop: "auto", paddingTop: 6 }}>
                     {p.status !== "PUBLISHED" && <button className="btn-mini" onClick={() => publishPost(p.id)}>Publish now</button>}
                     <button className="btn-mini danger" onClick={() => removePost(p.id)}>Delete</button>
                   </div>
                 </div>
-                {p.image_url && <img src={p.image_url} alt="" style={{ width: "100%", maxHeight: 200, objectFit: "cover", borderRadius: 10, marginBottom: 8 }} />}
-                <p style={{ margin: 0, fontSize: 14, whiteSpace: "pre-wrap" }}>{p.summary}</p>
-                {p.coupon_code && <div style={{ marginTop: 8, fontSize: 13 }}>🎟️ Coupon: <b>{p.coupon_code}</b></div>}
-                {(p.event_start || p.event_end) && <div className="muted" style={{ marginTop: 6, fontSize: 12.5 }}>📅 {fmtDate(p.event_start)}{p.event_end ? ` → ${fmtDate(p.event_end)}` : ""}</div>}
-                {p.terms && <div className="muted" style={{ marginTop: 4, fontSize: 12 }}>Terms: {p.terms}</div>}
-                {p.cta_url && <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--accent)" }}>▸ Learn more → {p.cta_url}</div>}
-                {p.status === "FAILED" && p.fail_reason && (
-                  <div style={{ marginTop: 10, fontSize: 12.5, color: "#c53030", background: "#fdecec", border: "1px solid #f5c6c6", borderRadius: 8, padding: "8px 11px" }}>
-                    ⚠️ {p.fail_reason}
-                  </div>
-                )}
               </div>
             ))}
           </div>
+          {pageCount > 1 && (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 18, flexWrap: "wrap" }}>
+              <button className="btn-mini" disabled={pageSafe <= 1} onClick={() => setPage((n) => Math.max(1, n - 1))}>← Prev</button>
+              {Array.from({ length: pageCount }, (_, i) => i + 1)
+                .filter((n) => n === 1 || n === pageCount || Math.abs(n - pageSafe) <= 1)
+                .reduce<(number | "…")[]>((acc, n, idx, arr) => {
+                  if (idx > 0 && n - (arr[idx - 1] as number) > 1) acc.push("…");
+                  acc.push(n);
+                  return acc;
+                }, [])
+                .map((n, i) => n === "…"
+                  ? <span key={`e${i}`} className="muted" style={{ padding: "0 4px" }}>…</span>
+                  : <button key={n} onClick={() => setPage(n)}
+                      style={{ minWidth: 34, padding: "6px 10px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700,
+                        border: "1px solid var(--border)", background: n === pageSafe ? "var(--accent)" : "var(--card)", color: n === pageSafe ? "#fff" : "var(--muted)" }}>{n}</button>)}
+              <button className="btn-mini" disabled={pageSafe >= pageCount} onClick={() => setPage((n) => Math.min(pageCount, n + 1))}>Next →</button>
+            </div>
+          )}
+          <div className="muted" style={{ textAlign: "center", fontSize: 12, marginTop: 8 }}>
+            Showing {(pageSafe - 1) * POSTS_PER_PAGE + 1}–{Math.min(pageSafe * POSTS_PER_PAGE, shownPosts.length)} of {shownPosts.length} posts
+          </div>
+          </>
         )}
       </>}
 
