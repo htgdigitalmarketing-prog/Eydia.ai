@@ -96,6 +96,23 @@ class WhatsAppMessageService extends BaseService
     }
 
     /**
+     * Send media (image/video/document) by public HTTPS link — no pre-upload.
+     * WhatsApp fetches the URL itself. A caption is attached for image/video/doc.
+     */
+    public function sendMediaLink(WhatsappPhoneNumber $phone, string $to, string $mediaType, string $url, ?string $caption = null): array
+    {
+        $payload = ['link' => $url];
+        if ($caption !== null && trim($caption) !== '' && in_array($mediaType, ['image', 'video', 'document'], true)) {
+            $payload['caption'] = $caption;
+        }
+
+        return $this->provider($phone)->sendMessage($phone->phone_number_id, $to, [
+            'type' => $mediaType,
+            $mediaType => $payload,
+        ]);
+    }
+
+    /**
      * Send a pinned location (lat/lng, with an optional place name + address).
      * WhatsApp renders it as a map card the customer can open / get directions to.
      */

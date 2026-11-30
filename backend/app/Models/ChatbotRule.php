@@ -14,7 +14,7 @@ class ChatbotRule extends Model
 
     protected $fillable = [
         'tenant_id', 'chatbot_id', 'keyword', 'match_type', 'response_text',
-        'buttons', 'response_type', 'template_name', 'set_tag', 'set_stage',
+        'buttons', 'response_type', 'template_name', 'media_url', 'set_tag', 'set_stage',
         'notify_agent', 'priority', 'is_active',
     ];
 

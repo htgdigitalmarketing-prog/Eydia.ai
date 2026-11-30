@@ -33,6 +33,7 @@ const EMPTY_RULE = {
   response_text: "",
   response_type: "text",
   template_name: "",
+  media_url: "",
   priority: 100,
   is_active: true,
 };
@@ -60,6 +61,22 @@ export default function ChatbotPage() {
   const [ruleForm, setRuleForm] = useState({ ...EMPTY_RULE });
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [savingRule, setSavingRule] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+
+  async function uploadRuleMedia(file: File) {
+    const token = getToken();
+    if (!token) return;
+    setUploadingMedia(true);
+    setError(null);
+    try {
+      const { url } = await api.chatbot.uploadMedia(token, file);
+      setRuleForm((f) => ({ ...f, media_url: url }));
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
 
   // AI settings (per bot)
   const [ai, setAi] = useState({ enabled: false, instructions: "", website: false });
@@ -234,6 +251,7 @@ export default function ChatbotPage() {
       response_text: rule.response_text ?? "",
       response_type: rule.response_type,
       template_name: rule.template_name ?? "",
+      media_url: rule.media_url ?? "",
       priority: rule.priority,
       is_active: rule.is_active,
     });
@@ -245,12 +263,20 @@ export default function ChatbotPage() {
     if (!token || !bot) return;
     setSavingRule(true);
     setError(null);
+    const isMedia = ["image", "video", "document"].includes(ruleForm.response_type);
+    if (isMedia && !ruleForm.media_url) {
+      setError("Please upload a file or paste a media URL for this media reply.");
+      setSavingRule(false);
+      return;
+    }
     const payload = {
       keyword: ruleForm.keyword,
       match_type: ruleForm.match_type,
-      response_text: ruleForm.response_type === "text" ? ruleForm.response_text || null : null,
+      // response_text is the reply text (text type) OR the caption (media types)
+      response_text: (ruleForm.response_type === "text" || isMedia) ? ruleForm.response_text || null : null,
       response_type: ruleForm.response_type,
       template_name: ruleForm.response_type === "template" ? ruleForm.template_name || null : null,
+      media_url: isMedia ? ruleForm.media_url || null : null,
       priority: Number(ruleForm.priority) || 100,
       is_active: ruleForm.is_active,
     };
@@ -486,7 +512,11 @@ export default function ChatbotPage() {
                     <td style={{ padding: "8px 4px", fontWeight: 600 }}>{r.keyword}</td>
                     <td style={{ padding: "8px 4px", fontSize: 12, color: "#667781" }}>{r.match_type}</td>
                     <td style={{ padding: "8px 4px", fontSize: 13, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {r.response_type === "template" ? `📋 ${r.template_name}` : r.response_text}
+                      {r.response_type === "template" ? `📋 ${r.template_name}`
+                        : r.response_type === "image" ? `🖼️ Image${r.response_text ? ` · ${r.response_text}` : ""}`
+                        : r.response_type === "video" ? `🎬 Video${r.response_text ? ` · ${r.response_text}` : ""}`
+                        : r.response_type === "document" ? `📎 Document${r.response_text ? ` · ${r.response_text}` : ""}`
+                        : r.response_text}
                     </td>
                     <td style={{ padding: "8px 4px", whiteSpace: "nowrap" }}>
                       <button className="btn-mini" onClick={() => editRule(r)}>Edit</button>{" "}
@@ -517,6 +547,9 @@ export default function ChatbotPage() {
               <label>Response type</label>
               <select value={ruleForm.response_type} onChange={(e) => setRuleForm((f) => ({ ...f, response_type: e.target.value }))}>
                 <option value="text">Text reply</option>
+                <option value="image">🖼️ Image</option>
+                <option value="video">🎬 Video</option>
+                <option value="document">📎 Document (PDF etc.)</option>
                 <option value="template">Template</option>
               </select>
             </div>
@@ -524,7 +557,43 @@ export default function ChatbotPage() {
               <div className="field">
                 <label>Reply text</label>
                 <textarea value={ruleForm.response_text} onChange={(e) => setRuleForm((f) => ({ ...f, response_text: e.target.value }))} rows={3} placeholder="Our prices start at…" />
+                <span className="muted" style={{ fontSize: 12 }}>Tip: paste a website link here (e.g. https://eydia.in) — WhatsApp makes it clickable.</span>
               </div>
+            ) : ["image", "video", "document"].includes(ruleForm.response_type) ? (
+              <>
+                <div className="field">
+                  <label>{ruleForm.response_type === "image" ? "Image" : ruleForm.response_type === "video" ? "Video" : "Document"} to send</label>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <label className="btn-mini" style={{ cursor: "pointer" }}>
+                      {uploadingMedia ? "Uploading…" : "⬆ Upload file"}
+                      <input
+                        type="file"
+                        style={{ display: "none" }}
+                        accept={ruleForm.response_type === "image" ? "image/*" : ruleForm.response_type === "video" ? "video/mp4,video/3gpp" : ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"}
+                        disabled={uploadingMedia}
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadRuleMedia(f); e.target.value = ""; }}
+                      />
+                    </label>
+                    <span className="muted" style={{ fontSize: 12 }}>or paste a public URL →</span>
+                  </div>
+                  <input
+                    style={{ marginTop: 8 }}
+                    value={ruleForm.media_url}
+                    onChange={(e) => setRuleForm((f) => ({ ...f, media_url: e.target.value }))}
+                    placeholder="https://example.com/photo.jpg"
+                  />
+                  {ruleForm.media_url && (
+                    ruleForm.response_type === "image"
+                      ? <img src={ruleForm.media_url} alt="" style={{ marginTop: 8, maxHeight: 120, borderRadius: 8, border: "1px solid var(--border)" }} />
+                      : <div className="muted" style={{ fontSize: 12, marginTop: 6, wordBreak: "break-all" }}>✓ {ruleForm.media_url}</div>
+                  )}
+                  <span className="muted" style={{ fontSize: 12, marginTop: 4, display: "block" }}>Max 16 MB. The customer receives the file when the keyword matches.</span>
+                </div>
+                <div className="field">
+                  <label>Caption <span className="muted">(optional — text shown with the {ruleForm.response_type})</span></label>
+                  <textarea value={ruleForm.response_text} onChange={(e) => setRuleForm((f) => ({ ...f, response_text: e.target.value }))} rows={2} placeholder="Here's our catalogue! Visit https://eydia.in to order." />
+                </div>
+              </>
             ) : (
               <div className="field">
                 <label>Template</label>

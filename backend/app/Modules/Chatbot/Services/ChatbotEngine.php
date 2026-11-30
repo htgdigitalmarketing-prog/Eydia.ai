@@ -224,7 +224,13 @@ class ChatbotEngine
 
     private function sendResponse(WhatsappPhoneNumber $phone, string $to, ChatbotRule $rule, Conversation $conversation, Contact $contact): void
     {
-        if ($rule->response_type === 'template' && $rule->template_name) {
+        if (in_array($rule->response_type, ['image', 'video', 'document'], true) && $rule->media_url) {
+            $caption = (string) $rule->response_text;
+            $result = $this->messages->sendMediaLink($phone, $to, $rule->response_type, $rule->media_url, $caption);
+            $icon = ['image' => '🖼️', 'video' => '🎬', 'document' => '📎'][$rule->response_type] ?? '📎';
+            $body = trim($caption) !== '' ? $caption : "{$icon} " . ucfirst($rule->response_type);
+            $this->recordOutbound($phone, $conversation, $contact, $body, $rule->response_type, $result);
+        } elseif ($rule->response_type === 'template' && $rule->template_name) {
             $result = $this->messages->sendTemplate($phone, $to, $rule->template_name, 'en');
             $body = \App\Models\Template::bodyText($phone->tenant_id, $rule->template_name) ?: "📄 Template: {$rule->template_name}";
             $this->recordOutbound($phone, $conversation, $contact, $body, 'template', $result);

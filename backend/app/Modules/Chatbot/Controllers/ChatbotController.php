@@ -240,8 +240,11 @@ class ChatbotController extends Controller
             'keyword' => [$req, 'string', 'max:255'],
             'match_type' => ['sometimes', 'string', 'in:exact,contains,starts_with,regex'],
             'response_text' => ['nullable', 'string'],
-            'response_type' => ['sometimes', 'string', 'in:text,template'],
+            'response_type' => ['sometimes', 'string', 'in:text,template,image,video,document'],
             'template_name' => ['nullable', 'string', 'max:255'],
+            // Public link to the image/video/document to send (required when the
+            // response is a media type). response_text is used as the caption.
+            'media_url' => ['nullable', 'url', 'max:2048', 'required_if:response_type,image,video,document'],
             'priority' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
@@ -256,9 +259,28 @@ class ChatbotController extends Controller
             'response_text' => $rule->response_text,
             'response_type' => $rule->response_type,
             'template_name' => $rule->template_name,
+            'media_url' => $rule->media_url,
             'priority' => $rule->priority,
             'is_active' => $rule->is_active,
         ];
+    }
+
+    /**
+     * Upload an image/video/document for a keyword rule to send, stored on the
+     * public disk; returns a public URL that WhatsApp can fetch by link.
+     */
+    public function uploadMedia(Request $request): JsonResponse
+    {
+        $this->authorize('whatsapp.manage');
+
+        $request->validate([
+            'file' => ['required', 'file', 'max:16384', // 16 MB (WhatsApp's media ceiling)
+                'mimes:jpg,jpeg,png,webp,gif,mp4,3gp,pdf,doc,docx,xls,xlsx,ppt,pptx'],
+        ]);
+
+        $path = $request->file('file')->store('chatbot/' . now()->format('Y/m'), 'public');
+
+        return $this->ok(['url' => url('media/' . $path), 'path' => $path]);
     }
 
     private function resolvePhoneId(?string $uuid): ?int

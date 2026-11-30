@@ -418,7 +418,20 @@ export const api = {
       request<{ message: string }>(`/chatbots/${id}`, { method: "DELETE", token }),
     toggle: (token: string, id: string) =>
       request<{ chatbot: ChatbotItem }>(`/chatbots/${id}/toggle`, { method: "POST", token }),
-    addRule: (token: string, id: string, body: { keyword: string; match_type: string; response_text?: string | null; response_type?: string; template_name?: string | null; priority?: number; is_active?: boolean }) =>
+    uploadMedia: async (token: string, file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${BASE}/chatbots/upload-media`, {
+        method: "POST", headers: { Accept: "application/json", Authorization: `Bearer ${token}` }, body: form,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || (json && json.success === false)) {
+        const err: ApiError = { message: json?.message ?? `Upload failed (${res.status})`, errors: json?.errors, status: res.status };
+        throw err;
+      }
+      return json.data as { url: string; path: string };
+    },
+    addRule: (token: string, id: string, body: { keyword: string; match_type: string; response_text?: string | null; response_type?: string; template_name?: string | null; media_url?: string | null; priority?: number; is_active?: boolean }) =>
       request<{ rule: ChatbotRuleItem }>(`/chatbots/${id}/rules`, { method: "POST", body, token }),
     updateRule: (token: string, botId: string, ruleId: string, body: Record<string, unknown>) =>
       request<{ rule: ChatbotRuleItem }>(`/chatbots/${botId}/rules/${ruleId}`, { method: "PUT", body, token }),
@@ -1842,6 +1855,7 @@ export type ChatbotRuleItem = {
   buttons?: string[];
   response_type: string;
   template_name: string | null;
+  media_url?: string | null;
   set_tag?: string | null;
   set_stage?: string | null;
   notify_agent?: boolean;

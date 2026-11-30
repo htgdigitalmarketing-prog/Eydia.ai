@@ -16,6 +16,7 @@ Route::prefix('chatbots')->group(function () {
         Route::put('/{uuid}', [ChatbotController::class, 'update']);
         Route::delete('/{uuid}', [ChatbotController::class, 'destroy']);
         Route::post('/{uuid}/toggle', [ChatbotController::class, 'toggle']);
+        Route::post('/upload-media', [ChatbotController::class, 'uploadMedia']);
         Route::post('/{uuid}/rules', [ChatbotController::class, 'addRule']);
         Route::put('/{uuid}/rules/{rule}', [ChatbotController::class, 'updateRule']);
         Route::delete('/{uuid}/rules/{rule}', [ChatbotController::class, 'deleteRule']);
