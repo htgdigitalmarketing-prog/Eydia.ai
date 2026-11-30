@@ -126,11 +126,15 @@ class ChatbotEngine
                 if ($aiReply) {
                     Log::info('chatbot: AI replied', ['chatbot' => $chatbot->id]);
                     $this->replyText($phone, $to, $aiReply, $conversation, $contact);
-                } elseif ($chatbot->fallback_message) {
-                    Log::warning('chatbot: AI enabled but returned nothing (check AI API key/model) — sending fallback', ['chatbot' => $chatbot->id]);
-                    $this->replyText($phone, $to, $chatbot->fallback_message, $conversation, $contact);
                 } else {
-                    Log::warning('chatbot: AI enabled but returned nothing and no fallback set (check GEMINI_API_KEY/ANTHROPIC_API_KEY on the server)', ['chatbot' => $chatbot->id]);
+                    // AI produced nothing (no key, wrong model, or the active
+                    // provider is out of balance). Never leave the customer with
+                    // silence: send the fallback, else the welcome, else a default.
+                    $safetyReply = $chatbot->fallback_message
+                        ?: ($chatbot->welcome_message
+                            ?: 'Thanks for your message! 🙏 Our team will get back to you shortly.');
+                    Log::warning('chatbot: AI returned nothing (check AI provider key/model/balance) — sending safety reply', ['chatbot' => $chatbot->id]);
+                    $this->replyText($phone, $to, $safetyReply, $conversation, $contact);
                 }
             } elseif ($chatbot->fallback_message) {
                 $this->replyText($phone, $to, $chatbot->fallback_message, $conversation, $contact);
