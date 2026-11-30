@@ -4,6 +4,8 @@ namespace App\Modules\WhatsApp\Services;
 
 use App\Models\WhatsappPhoneNumber;
 use App\Support\Services\BaseService;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Tenant-facing send seam. Resolves the right provider for a phone number's WABA
@@ -96,20 +98,70 @@ class WhatsAppMessageService extends BaseService
     }
 
     /**
-     * Send media (image/video/document) by public HTTPS link — no pre-upload.
-     * WhatsApp fetches the URL itself. A caption is attached for image/video/doc.
+     * Send media (image/video/document) given a URL. The file is uploaded to
+     * Meta first (so it is sent by media id, which is far more reliable than
+     * asking Meta to fetch an arbitrary link). Our own uploads are read straight
+     * off the public disk; external URLs are downloaded. A caption is attached.
      */
-    public function sendMediaLink(WhatsappPhoneNumber $phone, string $to, string $mediaType, string $url, ?string $caption = null): array
+    public function sendMediaFromUrl(WhatsappPhoneNumber $phone, string $to, string $mediaType, string $url, ?string $caption = null): array
     {
-        $payload = ['link' => $url];
-        if ($caption !== null && trim($caption) !== '' && in_array($mediaType, ['image', 'video', 'document'], true)) {
-            $payload['caption'] = $caption;
+        [$path, $mime, $isTemp, $name] = $this->resolveMediaFile($url);
+        try {
+            return $this->sendMedia($phone, $to, $mediaType, $path, $mime, $caption, $name);
+        } finally {
+            if ($isTemp) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * Resolve a media URL to a local file path + mime. Returns
+     * [path, mime, isTemp, fileName]. Our own `/media/...` uploads are read from
+     * the public disk; anything else is downloaded to a temp file.
+     */
+    private function resolveMediaFile(string $url): array
+    {
+        $marker = '/media/';
+        $pos = strpos($url, $marker);
+        if ($pos !== false) {
+            $rel = substr($url, $pos + strlen($marker));
+            $rel = urldecode((string) (parse_url($rel, PHP_URL_PATH) ?: $rel));
+            if ($rel !== '' && Storage::disk('public')->exists($rel)) {
+                $mime = Storage::disk('public')->mimeType($rel) ?: $this->guessMime($rel);
+                return [Storage::disk('public')->path($rel), $mime, false, basename($rel)];
+            }
         }
 
-        return $this->provider($phone)->sendMessage($phone->phone_number_id, $to, [
-            'type' => $mediaType,
-            $mediaType => $payload,
-        ]);
+        $resp = Http::timeout(30)->get($url);
+        if (! $resp->successful()) {
+            throw new \RuntimeException("Could not download the media (HTTP {$resp->status()}).");
+        }
+        $mime = $resp->header('Content-Type') ?: $this->guessMime($url);
+        // Content-Type can include charset; keep just the media type.
+        $mime = trim(explode(';', $mime)[0]);
+        $tmp = tempnam(sys_get_temp_dir(), 'wamedia_');
+        file_put_contents($tmp, $resp->body());
+        $name = basename((string) (parse_url($url, PHP_URL_PATH) ?: 'file')) ?: 'file';
+
+        return [$tmp, $mime, true, $name];
+    }
+
+    /** Best-effort mime from a file name/URL extension. */
+    private function guessMime(string $name): string
+    {
+        return match (strtolower(pathinfo(parse_url($name, PHP_URL_PATH) ?: $name, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'mp4' => 'video/mp4',
+            '3gp', '3gpp' => 'video/3gpp',
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            default => 'application/octet-stream',
+        };
     }
 
     /**

@@ -226,10 +226,18 @@ class ChatbotEngine
     {
         if (in_array($rule->response_type, ['image', 'video', 'document'], true) && $rule->media_url) {
             $caption = (string) $rule->response_text;
-            $result = $this->messages->sendMediaLink($phone, $to, $rule->response_type, $rule->media_url, $caption);
-            $icon = ['image' => '🖼️', 'video' => '🎬', 'document' => '📎'][$rule->response_type] ?? '📎';
-            $body = trim($caption) !== '' ? $caption : "{$icon} " . ucfirst($rule->response_type);
-            $this->recordOutbound($phone, $conversation, $contact, $body, $rule->response_type, $result);
+            try {
+                $result = $this->messages->sendMediaFromUrl($phone, $to, $rule->response_type, $rule->media_url, $caption);
+                $icon = ['image' => '🖼️', 'video' => '🎬', 'document' => '📎'][$rule->response_type] ?? '📎';
+                $body = trim($caption) !== '' ? $caption : "{$icon} " . ucfirst($rule->response_type);
+                $this->recordOutbound($phone, $conversation, $contact, $body, $rule->response_type, $result);
+            } catch (\Throwable $e) {
+                // Never leave the customer with no reply: send the caption + link
+                // as text and log the real reason so the admin can fix the file.
+                Log::warning('chatbot: media reply failed, sent text fallback', ['rule' => $rule->id, 'error' => $e->getMessage()]);
+                $fallback = trim($caption) !== '' ? $caption . "\n" . $rule->media_url : $rule->media_url;
+                $this->replyText($phone, $to, $fallback, $conversation, $contact);
+            }
         } elseif ($rule->response_type === 'template' && $rule->template_name) {
             $result = $this->messages->sendTemplate($phone, $to, $rule->template_name, 'en');
             $body = \App\Models\Template::bodyText($phone->tenant_id, $rule->template_name) ?: "📄 Template: {$rule->template_name}";

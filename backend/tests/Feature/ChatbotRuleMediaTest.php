@@ -12,6 +12,7 @@ use App\Models\WhatsappPhoneNumber;
 use App\Modules\Chatbot\Services\ChatbotEngine;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ChatbotRuleMediaTest extends TestCase
@@ -22,6 +23,8 @@ class ChatbotRuleMediaTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
         config(['services.whatsapp.driver' => 'fake']);
+        // External media URL is downloaded then uploaded to Meta (by id).
+        Http::fake(['*' => Http::response('fake-image-bytes', 200, ['Content-Type' => 'image/jpeg'])]);
 
         $tenant = Tenant::create(['name' => 'Acme', 'slug' => 'acme', 'status' => 'active']);
         $phone = WhatsappPhoneNumber::factory()->create(['tenant_id' => $tenant->id]);
