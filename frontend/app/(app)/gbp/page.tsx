@@ -1038,6 +1038,31 @@ function ContentStat({ label, value, icon, bg, fg }: { label: string; value: Rea
 
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
+/** Post caption clamped to 3 lines with a Read more / Show less toggle. */
+function PostSummary({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (el) setOverflowing(el.scrollHeight > el.clientHeight + 1);
+  }, [text]);
+  const clamp = expanded
+    ? {}
+    : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" as const, overflow: "hidden" };
+  return (
+    <div>
+      <p ref={ref} style={{ margin: 0, fontSize: 13.5, whiteSpace: "pre-wrap", lineHeight: 1.5, ...clamp }}>{text}</p>
+      {(overflowing || expanded) && (
+        <button type="button" onClick={() => setExpanded((v) => !v)}
+          style={{ border: "none", background: "transparent", color: "var(--accent)", cursor: "pointer", fontSize: 12.5, fontWeight: 700, padding: "3px 0 0" }}>
+          {expanded ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]; activeLoc: string | null }) {
   const [posts, setPosts] = useState<GbpPostItem[]>([]);
   const [counts, setCounts] = useState({ total: 0, published: 0, scheduled: 0, draft: 0 });
@@ -1147,15 +1172,15 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
           </div>
         ) : (
           <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14, alignItems: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14, alignItems: "stretch" }}>
             {pagePosts.map((p) => (
-              <div key={p.id} className="panel" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                {/* Full post image — never cropped */}
-                {p.image_url && (
-                  <div style={{ width: "100%", background: "#f3f4f8", display: "flex", alignItems: "center", justifyContent: "center", maxHeight: 240, overflow: "hidden" }}>
-                    <img src={p.image_url} alt="" style={{ width: "100%", maxHeight: 240, objectFit: "contain", display: "block" }} />
-                  </div>
-                )}
+              <div key={p.id} className="panel" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column", height: "100%" }}>
+                {/* Full post image on a fixed-height backdrop — never cropped, uniform across cards */}
+                <div style={{ width: "100%", height: 190, background: "#f3f4f8", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flex: "0 0 auto" }}>
+                  {p.image_url
+                    ? <img src={p.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+                    : <span style={{ fontSize: 30, opacity: 0.4 }}>📝</span>}
+                </div>
                 <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
                   <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                     <StatusBadge s={p.status} />
@@ -1165,7 +1190,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
                     {p.location?.name}
                     {p.status === "SCHEDULED" && p.scheduled_at && <> · ⏰ {fmtDate(p.scheduled_at)}</>}
                   </div>
-                  <p style={{ margin: 0, fontSize: 13.5, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{p.summary}</p>
+                  <PostSummary text={p.summary} />
                   {p.coupon_code && <div style={{ fontSize: 13 }}>🎟️ Coupon: <b>{p.coupon_code}</b></div>}
                   {(p.event_start || p.event_end) && <div className="muted" style={{ fontSize: 12.5 }}>📅 {fmtDate(p.event_start)}{p.event_end ? ` → ${fmtDate(p.event_end)}` : ""}</div>}
                   {p.terms && <div className="muted" style={{ fontSize: 12 }}>Terms: {p.terms}</div>}
