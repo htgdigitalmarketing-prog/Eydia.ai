@@ -252,10 +252,18 @@ class GbpAiService
     {
         $this->imageError = null;
 
+        // Compose the branded graphic ourselves (GD) so the EXACT logo, business
+        // name and contact details from THIS location's brand kit are used and
+        // the text is always correct — AI image models garble logos and text.
+        $composed = $this->composeBrandedImage($location, $headline, $brand);
+        if ($composed !== null) {
+            return $this->storeDataUri($composed);
+        }
+
+        // Fallback: ask the AI image model (only if GD/compositing is unavailable).
         $name = $location->name ?: 'our business';
         $cat = $location->category ? " ({$location->category})" : '';
         $city = $this->cityOf($location);
-
         $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
         $contact = array_values(array_filter([$brand['phone'] ?? null, $brand['email'] ?? null, $brand['website'] ?? null]));
         $tagline = trim((string) ($brand['tagline'] ?? ''));
@@ -270,7 +278,6 @@ class GbpAiService
             . ($contact !== [] ? ('Add a slim footer bar with the contact details: ' . implode('   ', $contact) . '. ') : '')
             . 'Make all text perfectly spelled and legible. Instagram / Facebook post aesthetic. No watermark.';
 
-        // Logo as a reference image (image-to-image) so the REAL logo appears.
         $refBytes = $refMime = null;
         $logo = $this->readBrandLogo($brand);
         if ($logo) {
@@ -286,6 +293,186 @@ class GbpAiService
         }
 
         return $this->storeDataUri($dataUri);
+    }
+
+    /**
+     * Build a branded 1080x1080 marketing graphic with GD: brand-colour gradient,
+     * the real logo, business name, the headline and a contact footer — using the
+     * exact values from this location's brand kit. Returns a PNG data URI, or null
+     * when GD/FreeType is unavailable so the caller can fall back to AI.
+     *
+     * @param  array<string,mixed>  $brand
+     */
+    private function composeBrandedImage(GbpLocation $location, string $headline, array $brand): ?string
+    {
+        if (! function_exists('imagettftext') || ! function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+        $bold = resource_path('fonts/DejaVuSans-Bold.ttf');
+        $reg = resource_path('fonts/DejaVuSans.ttf');
+        if (! is_file($bold) || ! is_file($reg)) {
+            return null;
+        }
+
+        try {
+            $W = 1080;
+            $H = 1080;
+            $pri = $this->hexToRgb($brand['primary_color'] ?? null) ?? [33, 96, 239];
+            $sec = $this->hexToRgb($brand['secondary_color'] ?? null) ?? [107, 138, 253];
+
+            $im = imagecreatetruecolor($W, $H);
+            imagealphablending($im, true);
+
+            // Diagonal gradient background primary -> secondary.
+            for ($y = 0; $y < $H; $y++) {
+                $t = $y / $H;
+                $r = (int) ($pri[0] + ($sec[0] - $pri[0]) * $t);
+                $g = (int) ($pri[1] + ($sec[1] - $pri[1]) * $t);
+                $b = (int) ($pri[2] + ($sec[2] - $pri[2]) * $t);
+                $c = imagecolorallocate($im, $r, $g, $b);
+                imagefilledrectangle($im, 0, $y, $W, $y, $c);
+            }
+
+            // White content card.
+            $white = imagecolorallocate($im, 255, 255, 255);
+            $dark = imagecolorallocate($im, 23, 28, 42);
+            $muted = imagecolorallocate($im, 110, 119, 138);
+            $priCol = imagecolorallocate($im, $pri[0], $pri[1], $pri[2]);
+            $m = 56;
+            $this->roundedRect($im, $m, $m, $W - $m, $H - $m, 40, $white);
+
+            $cx = $W / 2;
+            $pad = 96;
+            $maxW = $W - $pad * 2;
+            $y = 150;
+
+            // Logo (or business name as a wordmark when no logo).
+            $logo = $this->readBrandLogo($brand);
+            $name = trim($location->name ?: ($brand['name'] ?? '') ?: 'Our Business');
+            if ($logo) {
+                $src = @imagecreatefromstring($logo[0]);
+                if ($src !== false) {
+                    imagealphablending($src, true);
+                    $lw = imagesx($src);
+                    $lh = imagesy($src);
+                    $maxLw = 420;
+                    $maxLh = 180;
+                    $scale = min($maxLw / $lw, $maxLh / $lh, 1.0);
+                    $dw = (int) ($lw * $scale);
+                    $dh = (int) ($lh * $scale);
+                    imagecopyresampled($im, $src, (int) ($cx - $dw / 2), $y, 0, 0, $dw, $dh, $lw, $lh);
+                    imagedestroy($src);
+                    $y += $dh + 46;
+                } else {
+                    $y = $this->centeredText($im, $bold, 34, $y + 40, $dark, $name, $cx, $maxW) + 46;
+                }
+            } else {
+                $y = $this->centeredText($im, $bold, 36, $y + 40, $dark, $name, $cx, $maxW) + 46;
+            }
+
+            // Accent divider.
+            imagefilledrectangle($im, (int) ($cx - 50), (int) $y, (int) ($cx + 50), (int) $y + 5, $priCol);
+            $y += 60;
+
+            // Headline (bold, wrapped).
+            $y = $this->centeredText($im, $bold, 46, $y + 50, $dark, $headline, $cx, $maxW, 66);
+
+            // Tagline.
+            $tagline = trim((string) ($brand['tagline'] ?? ''));
+            if ($tagline !== '') {
+                $y = $this->centeredText($im, $reg, 24, $y + 56, $muted, $tagline, $cx, $maxW, 36);
+            }
+
+            // Contact footer bar.
+            $contact = array_values(array_filter([
+                trim((string) ($brand['phone'] ?? '')),
+                trim((string) ($brand['website'] ?? '')),
+                trim((string) ($brand['email'] ?? '')),
+            ], fn ($v) => $v !== ''));
+            if ($contact !== []) {
+                $barH = 92;
+                $barTop = $H - $m - $barH - 14;
+                $this->roundedRect($im, $pad, $barTop, $W - $pad, $barTop + $barH, 20, $priCol);
+                $line = implode('   •   ', $contact);
+                $this->centeredText($im, $bold, 21, $barTop + (int) ($barH / 2) + 8, $white, $line, $cx, $maxW - 40);
+            }
+
+            ob_start();
+            imagepng($im);
+            $png = (string) ob_get_clean();
+            imagedestroy($im);
+
+            if ($png === '') {
+                return null;
+            }
+
+            return 'data:image/png;base64,' . base64_encode($png);
+        } catch (\Throwable $e) {
+            Log::warning('branded image compose failed: ' . $e->getMessage());
+
+            return null;
+        }
+    }
+
+    /** Parse "#RRGGBB"/"#RGB" to [r,g,b], or null. */
+    private function hexToRgb(?string $hex): ?array
+    {
+        if (! $hex) {
+            return null;
+        }
+        $hex = ltrim(trim($hex), '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (! preg_match('/^[0-9a-fA-F]{6}$/', $hex)) {
+            return null;
+        }
+
+        return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2))];
+    }
+
+    /**
+     * Draw word-wrapped, horizontally-centered text. $y is the baseline of the
+     * first line. Returns the baseline y after the last line.
+     */
+    private function centeredText($im, string $font, int $size, float $y, int $color, string $text, float $cx, float $maxW, int $lineH = 0): float
+    {
+        $lineH = $lineH ?: (int) ($size * 1.5);
+        $words = preg_split('/\s+/', trim($text)) ?: [];
+        $lines = [];
+        $cur = '';
+        foreach ($words as $w) {
+            $try = $cur === '' ? $w : $cur . ' ' . $w;
+            $bbox = imagettfbbox($size, 0, $font, $try);
+            if (($bbox[2] - $bbox[0]) > $maxW && $cur !== '') {
+                $lines[] = $cur;
+                $cur = $w;
+            } else {
+                $cur = $try;
+            }
+        }
+        if ($cur !== '') {
+            $lines[] = $cur;
+        }
+        foreach ($lines as $i => $line) {
+            $bbox = imagettfbbox($size, 0, $font, $line);
+            $lw = $bbox[2] - $bbox[0];
+            $ly = $y + $i * $lineH;
+            imagettftext($im, $size, 0, (int) ($cx - $lw / 2), (int) $ly, $color, $font, $line);
+        }
+
+        return $y + (count($lines) - 1) * $lineH;
+    }
+
+    /** Filled rounded rectangle. */
+    private function roundedRect($im, int $x1, int $y1, int $x2, int $y2, int $r, int $color): void
+    {
+        imagefilledrectangle($im, $x1 + $r, $y1, $x2 - $r, $y2, $color);
+        imagefilledrectangle($im, $x1, $y1 + $r, $x2, $y2 - $r, $color);
+        imagefilledellipse($im, $x1 + $r, $y1 + $r, $r * 2, $r * 2, $color);
+        imagefilledellipse($im, $x2 - $r, $y1 + $r, $r * 2, $r * 2, $color);
+        imagefilledellipse($im, $x1 + $r, $y2 - $r, $r * 2, $r * 2, $color);
+        imagefilledellipse($im, $x2 - $r, $y2 - $r, $r * 2, $r * 2, $color);
     }
 
     /**
