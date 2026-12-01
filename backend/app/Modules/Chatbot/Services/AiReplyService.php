@@ -309,27 +309,34 @@ class AiReplyService
             return null;
         }
 
-        // Respect the ACTIVE provider for images when it can make them, so the
-        // provider the admin chose (and loaded balance on) is the one charged.
-        if ($active === 'openai' && $this->keyFor('openai')) {
-            return $this->callOpenAIImage($prompt);
-        }
-        if ($active === 'gemini' && $this->keyFor('gemini')) {
-            return $this->callGeminiImage($prompt, $refBytes, $refMime);
-        }
-
-        // No image-capable active provider (e.g. Anthropic is active, or none):
-        // image-to-image prefers Gemini; otherwise use whichever key exists.
+        // Try the ACTIVE provider first (the one the admin chose), then fall back
+        // to the other image-capable provider — so an image is produced whenever
+        // ANY provider's image model works. A reference image (image-to-image)
+        // only works on Gemini, so prefer Gemini when one is supplied.
+        $order = match ($active) {
+            'openai' => ['openai', 'gemini'],
+            'gemini' => ['gemini', 'openai'],
+            default => ['gemini', 'openai'],
+        };
         if ($refBytes !== null && $this->keyFor('gemini')) {
-            return $this->callGeminiImage($prompt, $refBytes, $refMime);
-        }
-        if ($this->keyFor('gemini')) {
-            return $this->callGeminiImage($prompt, $refBytes, $refMime);
-        }
-        if ($this->keyFor('openai')) {
-            return $this->callOpenAIImage($prompt);
+            $order = array_values(array_unique(array_merge(['gemini'], $order)));
         }
 
+        foreach ($order as $provider) {
+            if ($provider === 'gemini' && $this->keyFor('gemini')) {
+                $img = $this->callGeminiImage($prompt, $refBytes, $refMime);
+                if ($img) {
+                    return $img;
+                }
+            } elseif ($provider === 'openai' && $this->keyFor('openai')) {
+                $img = $this->callOpenAIImage($prompt);
+                if ($img) {
+                    return $img;
+                }
+            }
+        }
+
+        // Nothing worked — $this->lastError holds the last provider's reason.
         return null;
     }
 
@@ -643,7 +650,7 @@ class AiReplyService
         // organization verification) and fails, retry once with dall-e-3 which
         // works on any funded account.
         $configured = config('services.openai.image_model', 'gpt-image-1');
-        $models = array_values(array_unique([$configured, 'dall-e-3']));
+        $models = array_values(array_unique([$configured, 'gpt-image-1', 'dall-e-3', 'dall-e-2']));
 
         foreach ($models as $model) {
             try {

@@ -11,6 +11,7 @@ import { Preloader } from "@/components/Preloader";
 import { SubscribeBanner, UpgradeModal } from "@/components/PlanGate";
 import { DialogHost } from "@/components/DialogHost";
 import { AssistantWidget } from "@/components/AssistantWidget";
+import { OnboardingTour } from "@/components/OnboardingTour";
 
 const ROLE_LABELS: Record<string, string> = {
   "super-admin": "Super Admin",
@@ -33,7 +34,7 @@ function CreditsChip() {
   if (balance === null) return null;
   const low = balance < 20;
   return (
-    <Link href="/billing" title="AI credits — click to top up" style={{
+    <Link href="/billing" title="AI credits — click to top up" data-tour="credits" style={{
       display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none",
       padding: "7px 12px", borderRadius: 10, fontSize: 13, fontWeight: 700,
       color: low ? "#c53030" : "var(--accent-dark)", background: low ? "#fdecec" : "#eef0ff",
@@ -184,7 +185,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="logo" style={{ margin: "-20px -14px 14px", padding: "20px 14px 16px", display: "flex", justifyContent: "center", borderBottom: "1px solid var(--border)" }}>
             <img src="/eydia-logo.png" alt="Eydia.ai Automate · Engage · Grow" style={{ width: "100%", maxWidth: 150, height: "auto", display: "block" }} />
           </div>
-          <nav>
+          <nav data-tour="sidebar">
             {(() => {
               const renderLink = (item: NavItem) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -219,7 +220,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             })()}
           </nav>
           <div style={{ marginTop: 24, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
-            <div className="side-user">
+            <div className="side-user" data-tour="profile">
               <div className="side-avatar">
                 {(user.name || "?").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase()}
               </div>
@@ -251,6 +252,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <UpgradeModal />
+        <OnboardingTour enabled={!user.is_super_admin && !impersonating} />
         <DialogHost />
       </div>
     </UserContext.Provider>

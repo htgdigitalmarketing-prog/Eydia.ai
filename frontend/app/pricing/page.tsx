@@ -55,9 +55,28 @@ export default function PricingPage() {
     }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
+  // Focus a single product's plan (from /pricing?focus=whatsapp | gbp): highlight
+  // it and blur the rest so the customer can buy their chosen plan without noise.
+  const [focus, setFocus] = useState<string>("");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setFocus((new URLSearchParams(window.location.search).get("focus") || "").toLowerCase());
+  }, []);
+
   const cycles: CyclePrice[] = useMemo(() => plans[0]?.cycle_prices ?? [], [plans]);
   const start = loggedIn ? "/billing" : "/register";
   const cp = (p: PublicPlan) => p.cycle_prices.find((c) => c.key === cycle) ?? p.cycle_prices[0];
+
+  // "whatsapp" = WhatsApp-only plan, "gbp" = Google-only, "both" = combined.
+  const planKind = (p: PublicPlan): "whatsapp" | "gbp" | "both" => {
+    const w = !!p.features?.dash_whatsapp, g = !!p.features?.dash_gbp;
+    if (w && !g) return "whatsapp";
+    if (g && !w) return "gbp";
+    return "both";
+  };
+  const isFocused = (p: PublicPlan) =>
+    !focus || (focus === "whatsapp" && planKind(p) === "whatsapp") || (focus === "gbp" && planKind(p) === "gbp");
+  const focusLabel = focus === "whatsapp" ? "WhatsApp Marketing" : focus === "gbp" ? "Google Reviews / GBP" : "";
 
   return (
     <div style={{ background: "#f6f7fb", color: "#0f1b2d", fontFamily: "Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif", minHeight: "100vh" }}>
@@ -97,6 +116,12 @@ export default function PricingPage() {
 
       <section style={{ padding: "40px 0 60px", marginTop: -40 }}>
         <div className="pr-wrap">
+          {focus && focusLabel && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #dbe4ff", borderRadius: 14, padding: "12px 18px", marginBottom: 18 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#1f2b45" }}>⭐ Showing your <span style={{ color: "#2160ef" }}>{focusLabel}</span> plan</span>
+              <button onClick={() => setFocus("")} style={{ border: "1px solid #dbe4ff", background: "#eef1ff", color: "#2160ef", borderRadius: 10, padding: "7px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>View all plans</button>
+            </div>
+          )}
           {loading ? (
             <div className="pr-card" style={{ padding: 40, textAlign: "center", color: "#7b8498" }}>Loading plans…</div>
           ) : (
@@ -104,20 +129,33 @@ export default function PricingPage() {
               {plans.map((p, i) => {
                 const price = cp(p);
                 const total = price?.price ?? p.price;
-                const featured = i === 1 || plans.length === 1;
+                const months = price?.months ?? 1;
+                const perMonth = total > 0 && months > 1 ? price!.per_month : total;
+                const focused = isFocused(p);
+                const featured = focus ? focused : (i === 1 || plans.length === 1);
                 const on = Object.entries(p.features || {}).filter(([, v]) => v).map(([k]) => FEATURE_LABELS[k]).filter(Boolean);
                 return (
-                  <div key={p.id} className="pr-card" style={{ padding: 26, position: "relative", ...(featured ? { border: "2px solid #2160ef", boxShadow: "0 20px 50px rgba(33,96,239,.12)" } : {}) }}>
-                    {featured && <span style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: grad, color: "#fff", fontSize: 11.5, fontWeight: 800, padding: "4px 12px", borderRadius: 999 }}>MOST POPULAR</span>}
+                  <div key={p.id} className="pr-card" style={{
+                    padding: 26, position: "relative", transition: "all .25s",
+                    ...(featured ? { border: "2px solid #2160ef", boxShadow: "0 20px 50px rgba(33,96,239,.12)" } : {}),
+                    ...(focus && !focused ? { filter: "blur(2.5px) grayscale(.4)", opacity: .45, transform: "scale(.97)", pointerEvents: "none" } : {}),
+                    ...(focus && focused ? { transform: "scale(1.02)" } : {}),
+                  }}>
+                    {featured && <span style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: grad, color: "#fff", fontSize: 11.5, fontWeight: 800, padding: "4px 12px", borderRadius: 999 }}>{focus && focused ? "YOUR PLAN" : "MOST POPULAR"}</span>}
                     <div style={{ fontSize: 13, fontWeight: 800, color: "#4c57d8", textTransform: "uppercase", letterSpacing: ".06em" }}>{p.name}</div>
                     {p.description && <div style={{ color: "#7b8498", fontSize: 13, marginTop: 4, minHeight: 34 }}>{p.description}</div>}
                     <div style={{ margin: "14px 0 2px", display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                      {total > 0 && price && price.discount_percent > 0 && <span style={{ color: "#aab2c3", textDecoration: "line-through", fontSize: 16 }}>{inr(price.list)}</span>}
-                      <span style={{ fontSize: 38, fontWeight: 900 }}>{total === 0 ? "Free" : inr(total)}</span>
+                      <span style={{ fontSize: 38, fontWeight: 900 }}>{total === 0 ? "Free" : inr(perMonth)}</span>
+                      {total > 0 && <span style={{ color: "#7b8498", fontSize: 15, fontWeight: 700 }}>/month</span>}
                       {total > 0 && price && price.discount_percent > 0 && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 8, padding: "2px 8px", fontSize: 12, fontWeight: 800 }}>{price.discount_percent}% OFF</span>}
                     </div>
-                    {total > 0 && price && price.months > 1 && <div style={{ fontSize: 12.5, color: "#16a34a", fontWeight: 700 }}>{inr(price.per_month)}/month</div>}
-                    <div style={{ fontSize: 12, color: "#9aa3b5" }}>incl. GST · billed for the full term</div>
+                    {total > 0 && (
+                      <div style={{ fontSize: 12.5, color: "#16a34a", fontWeight: 700 }}>
+                        {months > 1 ? `billed annually · ${inr(total)}/year` : "billed monthly"}
+                        {price && price.discount_percent > 0 && <span style={{ color: "#aab2c3", textDecoration: "line-through", fontWeight: 600, marginLeft: 8 }}>{inr(price.list)}</span>}
+                      </div>
+                    )}
+                    <div style={{ fontSize: 12, color: "#9aa3b5" }}>incl. GST · cancel anytime</div>
                     <Link href={start} className="pr-btn" style={{ width: "100%", marginTop: 16, padding: "12px", ...(featured ? { background: grad, color: "#fff" } : { background: "#eef1ff", color: "#2160ef" }) }}>{total === 0 ? "Start free" : "Get started"} →</Link>
                     <div style={{ marginTop: 18, display: "grid", gap: 9 }}>
                       {on.map((f) => (
