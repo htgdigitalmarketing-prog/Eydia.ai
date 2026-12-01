@@ -163,7 +163,7 @@ export default function GoogleLanding() {
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}
                 </ul>
-                <Link href="/pricing?focus=gbp" className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
+                <Link href={cta} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
               </div>
             ))}
           </div>
