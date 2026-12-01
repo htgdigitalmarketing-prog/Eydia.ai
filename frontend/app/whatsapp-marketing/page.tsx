@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getToken } from "@/lib/auth";
 import { api, PublicPlan } from "@/lib/api";
 import { LandingHeader, LandingFooter } from "@/components/landing-kit";
+import { planMonthly } from "@/lib/landing-data";
 
 // Dedicated WhatsApp Marketing landing page — WhatsApp-only content + only the
 // plans that include the WhatsApp dashboard. Reuses the shared `lph-*` styles.
@@ -53,13 +54,6 @@ const MODULES = [
   { icon: "📊", label: "Delivery Reports" },
 ];
 
-// Fallback cards until live plans load (or if none are tagged for WhatsApp).
-const FALLBACK_PLANS = [
-  { name: "Starter", price: "Free", per: "forever", credits: "100 AI credits / month", popular: false, cta: "Get Started", feats: ["WhatsApp inbox & templates", "1,000 contacts", "Basic reports"] },
-  { name: "Growth", price: "₹2,999", per: "/mo", credits: "1,000 AI credits / month", popular: true, cta: "Get Started Now", feats: ["WhatsApp broadcasts + AI chatbot", "Drip automations", "Delivery & engagement reports"] },
-  { name: "Enterprise", price: "₹9,999", per: "/mo", credits: "50,000 AI credits / month", popular: false, cta: "Contact Sales", feats: ["Unlimited contacts", "WhatsApp API access", "Priority support"] },
-];
-
 export default function WhatsAppLanding() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [livePlans, setLivePlans] = useState<PublicPlan[] | null>(null);
@@ -75,17 +69,16 @@ export default function WhatsAppLanding() {
   const waOnly = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp && !p.features?.dash_gbp);
   const waAny = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp);
   const sourcePlans = waOnly.length > 0 ? waOnly : (waAny.length > 0 ? waAny : (livePlans ?? []));
-  const pricingCards = sourcePlans.length > 0
-    ? sourcePlans.map((p, i) => ({
-        name: p.name,
-        price: p.price > 0 ? inr0(p.price) : "Free",
-        per: p.price > 0 ? "/mo" : "forever",
-        credits: `${Number(p.limits?.ai_credits ?? 0).toLocaleString("en-IN")} AI credits / month`,
-        popular: sourcePlans.length >= 3 ? i === Math.floor(sourcePlans.length / 2) : i === 0,
-        cta: p.price > 0 ? "Get Started Now" : "Get Started",
-        feats: Object.keys(WA_FEATURE_LABELS).filter((k) => p.features?.[k]).slice(0, 5).map((k) => WA_FEATURE_LABELS[k]),
-      }))
-    : FALLBACK_PLANS;
+  const pricingCards = livePlans === null ? null : sourcePlans.map((p, i) => ({
+    name: p.name,
+    free: p.price <= 0,
+    monthly: planMonthly(p),
+    priceMo: p.price > 0 ? inr0(p.price) : "Free",
+    credits: `${Number(p.limits?.ai_credits ?? 0).toLocaleString("en-IN")} AI credits / month`,
+    popular: sourcePlans.length >= 3 ? i === Math.floor(sourcePlans.length / 2) : i === 0,
+    cta: p.price > 0 ? "Get Started Now" : "Get Started",
+    feats: Object.keys(WA_FEATURE_LABELS).filter((k) => p.features?.[k]).slice(0, 5).map((k) => WA_FEATURE_LABELS[k]),
+  }));
 
   return (
     <div className="lph">
@@ -148,11 +141,25 @@ export default function WhatsAppLanding() {
           <h2 className="lph-h2">WhatsApp plans</h2>
           <p className="lph-sub">Start free, upgrade when you grow. Every plan includes monthly AI credits for chatbot &amp; content.</p>
           <div className="lph-plans">
-            {pricingCards.map((p) => (
+            {pricingCards === null ? (
+              <div className="lph-plan" style={{ gridColumn: "1 / -1", textAlign: "center", opacity: .6 }}>Loading plans…</div>
+            ) : pricingCards.length === 0 ? (
+              <div className="lph-plan" style={{ gridColumn: "1 / -1", textAlign: "center", opacity: .6 }}>Plans coming soon.</div>
+            ) : pricingCards.map((p) => (
               <div key={p.name} className={`lph-plan ${p.popular ? "pop" : ""}`}>
                 {p.popular && <span className="lph-plan-tag">Most Popular</span>}
                 <div className="lph-plan-name">{p.name}</div>
-                <div className="lph-plan-price">{p.price}<span>{p.per}</span></div>
+                {p.monthly ? (
+                  <>
+                    <div className="lph-plan-price">₹{p.monthly.monthly.toLocaleString("en-IN")}<span>/mo</span></div>
+                    <div style={{ fontSize: 12.5, color: "#16a34a", fontWeight: 700, margin: "2px 0 6px" }}>
+                      billed annually · ₹{p.monthly.annualTotal.toLocaleString("en-IN")}/year
+                      {p.monthly.discount > 0 && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 8, padding: "1px 7px", fontSize: 11, fontWeight: 800, marginLeft: 6 }}>{p.monthly.discount}% OFF</span>}
+                    </div>
+                  </>
+                ) : (
+                  <div className="lph-plan-price">{p.priceMo}<span>{p.free ? "forever" : "/mo"}</span></div>
+                )}
                 <div className="lph-plan-credits">{p.credits}</div>
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}

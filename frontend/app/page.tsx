@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getToken } from "@/lib/auth";
 import { api, PublicPlan, PublicClient, PublicWorkItem, SiteRatings } from "@/lib/api";
 import { LandingHeader, LandingFooter } from "@/components/landing-kit";
-import { STEPS, PILLARS, FEATURES, MODULES, LP_FEATURE_LABELS, FALLBACK_PLANS } from "@/lib/landing-data";
+import { STEPS, PILLARS, FEATURES, MODULES, LP_FEATURE_LABELS, planMonthly } from "@/lib/landing-data";
 
 // ── Brand logos for the "Trusted by" rating cards (full colour) ──────────────
 const AppleLogo = () => (
@@ -60,19 +60,17 @@ export default function Landing() {
   const cta = loggedIn ? "/dashboard" : "/register";
 
   const inr0 = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
-  // Real plans (from the backend) → pricing cards. Falls back to the static set
-  // only until the fetch returns, so the prices always match the admin's plans.
-  const pricingCards = (livePlans && livePlans.length > 0)
-    ? livePlans.map((p, i) => ({
-        name: p.name,
-        price: p.price > 0 ? inr0(p.price) : "Free",
-        per: p.price > 0 ? "/mo" : "forever",
-        credits: `${Number(p.limits?.ai_credits ?? 0).toLocaleString("en-IN")} AI credits / month`,
-        popular: livePlans.length >= 3 ? i === Math.floor(livePlans.length / 2) : i === 0,
-        cta: p.price > 0 ? "Get Started Now" : "Get Started",
-        feats: Object.keys(LP_FEATURE_LABELS).filter((k) => p.features?.[k]).slice(0, 5).map((k) => LP_FEATURE_LABELS[k]),
-      }))
-    : FALLBACK_PLANS;
+  // Real plans only (from the backend). null = still loading → no fake cards.
+  const pricingCards = livePlans === null ? null : livePlans.map((p, i) => ({
+    name: p.name,
+    free: p.price <= 0,
+    monthly: planMonthly(p),
+    priceMo: p.price > 0 ? inr0(p.price) : "Free",
+    credits: `${Number(p.limits?.ai_credits ?? 0).toLocaleString("en-IN")} AI credits / month`,
+    popular: livePlans.length >= 3 ? i === Math.floor(livePlans.length / 2) : i === 0,
+    cta: p.price > 0 ? "Get Started Now" : "Get Started",
+    feats: Object.keys(LP_FEATURE_LABELS).filter((k) => p.features?.[k]).slice(0, 5).map((k) => LP_FEATURE_LABELS[k]),
+  }));
 
   return (
     <div className="lph">
@@ -339,11 +337,25 @@ export default function Landing() {
           <h2 className="lph-h2">Simple, transparent plans</h2>
           <p className="lph-sub">Start free, upgrade when you grow. Every plan includes monthly AI credits.</p>
           <div className="lph-plans">
-            {pricingCards.map((p) => (
+            {pricingCards === null ? (
+              <div className="lph-plan" style={{ gridColumn: "1 / -1", textAlign: "center", opacity: .6 }}>Loading plans…</div>
+            ) : pricingCards.length === 0 ? (
+              <div className="lph-plan" style={{ gridColumn: "1 / -1", textAlign: "center", opacity: .6 }}>Plans coming soon.</div>
+            ) : pricingCards.map((p) => (
               <div key={p.name} className={`lph-plan ${p.popular ? "pop" : ""}`}>
                 {p.popular && <span className="lph-plan-tag">Most Popular</span>}
                 <div className="lph-plan-name">{p.name}</div>
-                <div className="lph-plan-price">{p.price}<span>{p.per}</span></div>
+                {p.monthly ? (
+                  <>
+                    <div className="lph-plan-price">₹{p.monthly.monthly.toLocaleString("en-IN")}<span>/mo</span></div>
+                    <div style={{ fontSize: 12.5, color: "#16a34a", fontWeight: 700, margin: "2px 0 6px" }}>
+                      billed annually · ₹{p.monthly.annualTotal.toLocaleString("en-IN")}/year
+                      {p.monthly.discount > 0 && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 8, padding: "1px 7px", fontSize: 11, fontWeight: 800, marginLeft: 6 }}>{p.monthly.discount}% OFF</span>}
+                    </div>
+                  </>
+                ) : (
+                  <div className="lph-plan-price">{p.priceMo}<span>{p.free ? "forever" : "/mo"}</span></div>
+                )}
                 <div className="lph-plan-credits">{p.credits}</div>
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}

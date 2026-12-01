@@ -118,21 +118,22 @@ export const MODULES = [
   { icon: "🧾", label: "Invoicing & Tally" },
 ];
 
-// Static fallback plans, used only until the live plans load.
-export const FALLBACK_PLANS = [
-  {
-    name: "Starter", price: "Free", per: "forever", credits: "100 AI credits / month", popular: false,
-    cta: "Get Started",
-    feats: ["WhatsApp inbox & templates", "1,000 contacts", "Reviews dashboard", "Basic reports"],
-  },
-  {
-    name: "Growth", price: "₹2,999", per: "/mo", credits: "1,000 AI credits / month", popular: true,
-    cta: "Get Started Now",
-    feats: ["Google Reviews / GBP (5 locations)", "WhatsApp broadcasts + AI chatbot", "Leads CRM + automations", "Social posting & SEO"],
-  },
-  {
-    name: "Enterprise", price: "₹9,999", per: "/mo", credits: "50,000 AI credits / month", popular: false,
-    cta: "Contact Sales",
-    feats: ["Unlimited clients & locations", "White-label workspace", "Ads reporting & invoicing", "API access & priority support"],
-  },
-];
+// Yearly-based monthly price for a plan: the annual cycle's per-month rate,
+// the annual total, the struck-through monthly list price and the discount %.
+// Returns null for free plans or when no yearly (multi-month) cycle exists.
+export type PlanMonthly = { monthly: number; annualTotal: number; listMonthly: number; discount: number } | null;
+export function planMonthly(p: {
+  price: number;
+  cycle_prices?: { months: number; price: number; per_month: number; list: number; discount_percent: number }[];
+}): PlanMonthly {
+  if (!p || p.price <= 0) return null;
+  const cps = p.cycle_prices ?? [];
+  const yearly = [...cps].sort((a, b) => b.months - a.months)[0];
+  if (!yearly || yearly.months <= 1) return null;
+  return {
+    monthly: yearly.per_month,
+    annualTotal: yearly.price,
+    listMonthly: Math.round(yearly.list / yearly.months),
+    discount: yearly.discount_percent,
+  };
+}
