@@ -332,30 +332,6 @@ export default function Landing() {
         );
       })()}
 
-      {/* ===== Our Clients ===== */}
-      {clients.length > 0 && (
-        <section id="clients" className="lph-sec">
-          <div className="lph-wrap">
-            <div className="lph-eyebrow">OUR CLIENTS</div>
-            <h2 className="lph-h2">Trusted by growing businesses</h2>
-            <p className="lph-sub">Brands and local businesses that grow with Eydia.</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 18, marginTop: 32, alignItems: "center" }}>
-              {clients.map((c, i) => {
-                const inner = c.logo_url
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={c.logo_url} alt={c.name} title={c.name} style={{ maxHeight: 46, maxWidth: "80%", objectFit: "contain", filter: "grayscale(1)", opacity: .85, transition: "all .2s" }} onMouseOver={(e) => { e.currentTarget.style.filter = "none"; e.currentTarget.style.opacity = "1"; }} onMouseOut={(e) => { e.currentTarget.style.filter = "grayscale(1)"; e.currentTarget.style.opacity = ".85"; }} />
-                  : <span style={{ fontWeight: 800, fontSize: 16, color: "#334" }}>{c.name}</span>;
-                return (
-                  <div key={i} style={{ height: 90, display: "grid", placeItems: "center", background: "#fff", border: "1px solid #eef1f6", borderRadius: 14, padding: 14, boxShadow: "0 4px 14px rgba(20,25,60,.04)" }}>
-                    {c.website ? <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%" }}>{inner}</a> : inner}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* ===== Pricing ===== */}
       <section id="pricing" className="lph-sec">
         <div className="lph-wrap">
