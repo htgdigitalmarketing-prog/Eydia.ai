@@ -58,7 +58,7 @@ class FakeWhatsAppProvider implements WhatsAppProviderInterface
             'waba' => ['id' => $wabaId, 'name' => 'Test WABA', 'currency' => 'INR', 'account_review_status' => 'APPROVED'],
             'phone' => [
                 'display_phone_number' => '15550000000', 'verified_name' => 'Test Business',
-                'quality_rating' => 'GREEN', 'messaging_limit_tier' => 'TIER_1K',
+                'quality_rating' => 'GREEN', 'messaging_limit_tier' => config('services.whatsapp.fake_tier', 'TIER_1K'),
                 'throughput' => 'STANDARD', 'name_status' => 'APPROVED',
             ],
             'balance' => null,

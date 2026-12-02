@@ -7,8 +7,10 @@ use App\Models\BulkSend;
 use App\Models\WhatsappPhoneNumber;
 use App\Modules\WhatsApp\Services\BulkSendService;
 use App\Modules\WhatsApp\Services\WhatsAppMessageService;
+use App\Modules\WhatsApp\Services\WhatsAppProviderFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class BulkSendController extends Controller
 {
@@ -63,7 +65,9 @@ class BulkSendController extends Controller
         $this->authorize('whatsapp.manage');
 
         $data = $request->validate([
-            'numbers' => ['required', 'array', 'min:1', 'max:1000'],
+            // Structural ceiling only — the real limit is the number's Meta
+            // messaging-limit tier, enforced right below.
+            'numbers' => ['required', 'array', 'min:1', 'max:200000'],
             'numbers.*' => ['required', 'string', 'max:20'],
             'template' => ['required', 'string', 'max:512'],
             'language' => ['nullable', 'string', 'max:16'],
@@ -76,6 +80,19 @@ class BulkSendController extends Controller
             'header_media_url' => ['nullable', 'url', 'max:2048'],
             'header_media_id' => ['nullable', 'string', 'max:128'],
         ]);
+
+        // Cap the batch to the number's live Meta messaging limit (e.g. 250 / 1K /
+        // 10K / 100K / unlimited business-initiated conversations per 24h) instead
+        // of a fixed 1,000, so a higher-tier portfolio can send its full allowance.
+        $limit = $this->messagingLimit($request->user()->tenant_id);
+        if (count($data['numbers']) > $limit) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numbers' => ['Your WhatsApp number can start up to ' . number_format($limit)
+                    . ' conversations in a rolling 24-hour period (your current Meta messaging limit). '
+                    . 'You added ' . number_format(count($data['numbers'])) . ' numbers — send up to '
+                    . number_format($limit) . ' at a time. This limit rises automatically as you send more quality messages.'],
+            ]);
+        }
 
         $components = [];
 
@@ -126,6 +143,52 @@ class BulkSendController extends Controller
         );
 
         return $this->ok(['bulk_send' => $result], 201);
+    }
+
+    /**
+     * The tenant's active number's live Meta messaging limit (unique customers it
+     * can start a conversation with per rolling 24h). Falls back to 1,000 when the
+     * tier can't be read, and treats "unlimited" as a very high ceiling.
+     */
+    private function messagingLimit(int $tenantId): int
+    {
+        $fallback = 1000;
+        try {
+            // Same number the bulk send will actually use.
+            $phone = WhatsappPhoneNumber::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('status', ['connected', 'registered'])
+                ->orderByDesc('is_default')
+                ->first();
+            if (! $phone) {
+                return $fallback;
+            }
+            $waba = $phone->businessAccount()->first();
+            if (! $waba || ! $waba->waba_id) {
+                return $fallback;
+            }
+
+            $provider = app(WhatsAppProviderFactory::class)->for($waba);
+            $raw = $provider->accountHealth($waba->waba_id, $phone->phone_number_id, $waba->business_portfolio_id);
+            $tier = $raw['phone']['messaging_limit_tier'] ?? null;
+
+            return match ($tier) {
+                'TIER_50' => 50,
+                'TIER_250' => 250,
+                'TIER_1K' => 1000,
+                'TIER_10K' => 10000,
+                'TIER_100K' => 100000,
+                'TIER_UNLIMITED' => 200000,
+                // Meta leaves the tier blank until a number has sent enough — an
+                // approved number is at least the standard 250 tier; keep the old
+                // 1,000 allowance so nothing regresses.
+                default => $fallback,
+            };
+        } catch (\Throwable $e) {
+            Log::warning('bulk messaging-limit lookup failed: ' . $e->getMessage());
+
+            return $fallback;
+        }
     }
 
     /** Upload a local header image/video/document to Meta; returns a media id. */
