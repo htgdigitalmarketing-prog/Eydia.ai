@@ -68,8 +68,10 @@ export default function WhatsAppLanding() {
   // page shows just WhatsApp pricing. Fall back to any WhatsApp plan, then all.
   const waOnly = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp && !p.features?.dash_gbp);
   const waAny = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp);
+  const planHref = (id: string) => loggedIn ? `/billing?plan=${id}&checkout=1&cycle=yearly` : `/register?plan=${id}&cycle=yearly`;
   const sourcePlans = waOnly.length > 0 ? waOnly : (waAny.length > 0 ? waAny : (livePlans ?? []));
   const pricingCards = livePlans === null ? null : sourcePlans.map((p, i) => ({
+    id: p.id,
     name: p.name,
     free: p.price <= 0,
     monthly: planMonthly(p),
@@ -164,7 +166,7 @@ export default function WhatsAppLanding() {
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}
                 </ul>
-                <Link href={cta} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
+                <Link href={p.free ? cta : planHref(p.id)} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
               </div>
             ))}
           </div>

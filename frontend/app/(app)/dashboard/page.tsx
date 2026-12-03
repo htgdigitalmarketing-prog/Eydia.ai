@@ -193,7 +193,7 @@ export default function DashboardHub() {
                 : c.key === "dash_gbp" ? (kpi.reviews != null ? `${kpi.rating ?? 0}★ · ${kpi.reviews} reviews` : "Loading…")
                 : (kpi.leads != null ? `${kpi.leads} leads · ${kpi.won ?? 0} won` : "Loading…");
               return (
-                <div key={c.key} className={`hub-card ${allowed ? "" : "locked"}`} style={{ ["--card-grad" as string]: c.gradient } as React.CSSProperties}>
+                <div key={c.key} data-tour={c.key} className={`hub-card ${allowed ? "" : "locked"}`} style={{ ["--card-grad" as string]: c.gradient } as React.CSSProperties}>
                   <span className="hub-card-glow" />
                   {!allowed && <span className="hub-lock-pill">🔒 Locked</span>}
                   <div className="hub-ic">{c.icon}</div>

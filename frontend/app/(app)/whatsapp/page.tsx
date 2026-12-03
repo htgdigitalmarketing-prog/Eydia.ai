@@ -235,7 +235,7 @@ export default function WhatsAppPage() {
       <PageHeader
         title="WhatsApp"
         subtitle="Connect and manage your WhatsApp Business numbers (Meta Cloud API)"
-        action={<button className="btn" style={{ width: "auto", padding: "10px 18px" }} onClick={() => { setShowForm((v) => !v); setNotice(null); }}>{showForm ? "Close" : "+ Connect WhatsApp"}</button>}
+        action={<button className="btn" data-tour="wa-connect" style={{ width: "auto", padding: "10px 18px" }} onClick={() => { setShowForm((v) => !v); setNotice(null); }}>{showForm ? "Close" : "+ Connect WhatsApp"}</button>}
       />
 
       {notice && <div className="panel" style={{ background: "#e7f7ef", borderColor: "#b6e6cd", color: "#0a7d47" }}>{notice}</div>}

@@ -42,7 +42,16 @@ export default function RegisterPage() {
     try {
       const data = await api.verifyOtp({ phone, code, register: true });
       saveToken(data.token);
-      router.push("/dashboard");
+      // If the customer came from a specific plan on the website, take them
+      // straight to that plan's checkout instead of the generic dashboard.
+      const u = new URLSearchParams(window.location.search);
+      const plan = u.get("plan");
+      if (plan) {
+        const cycle = u.get("cycle");
+        router.push(`/billing?plan=${encodeURIComponent(plan)}&checkout=1${cycle ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
+      } else {
+        router.push("/dashboard");
+      }
     } catch (err) {
       setError((err as ApiError).message ?? "That code is invalid or expired.");
     } finally {

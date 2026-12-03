@@ -84,6 +84,25 @@ export default function BillingPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Deep-link from the website (/billing?plan=<id>&checkout=1&cycle=yearly):
+  // open that plan's checkout popup straight away, skipping the plans grid.
+  const [autoOpened, setAutoOpened] = useState(false);
+  useEffect(() => {
+    if (autoOpened || plans.length === 0 || typeof window === "undefined") return;
+    const u = new URLSearchParams(window.location.search);
+    if (u.get("checkout") !== "1") return;
+    const key = u.get("plan");
+    if (!key) return;
+    const plan = plans.find((p) => p.id === key || p.name === key);
+    if (!plan) return;
+    const c = u.get("cycle");
+    if (c && ["monthly", "quarterly", "half_yearly", "yearly"].includes(c)) {
+      setCycle(c as "monthly" | "quarterly" | "half_yearly" | "yearly");
+    }
+    openBilling(plan);
+    setAutoOpened(true);
+  }, [plans, autoOpened]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function flash(msg: string) {
     setNotice(msg);
     setTimeout(() => setNotice(null), 3500);

@@ -270,6 +270,7 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
           <button
             onClick={onSync}
             disabled={busy}
+            data-tour="gbp-sync"
             style={{
               display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 20px", borderRadius: 12, border: "none",
               fontSize: 14, fontWeight: 800, cursor: busy ? "default" : "pointer", color: "#fff",
@@ -285,7 +286,7 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
               : syncStatus === "failed" ? "⚠ Sync failed — Retry"
               : "🔄 Sync Profile"}
           </button>
-          <button className="btn" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700 }} onClick={() => { setQ(""); setPopup(true); }}>
+          <button className="btn" data-tour="gbp-locations" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700 }} onClick={() => { setQ(""); setPopup(true); }}>
             📋 All locations ({allLocs.length + available.length})
           </button>
         </div>
@@ -1633,7 +1634,7 @@ function GbpConnectBar() {
   return (
     <>
       {highlight && <style>{`@keyframes eydiaPulse{0%,100%{box-shadow:0 0 0 0 rgba(91,107,245,.45)}50%{box-shadow:0 0 0 12px rgba(91,107,245,0)}}`}</style>}
-      <div className="panel" style={{
+      <div className="panel" data-tour="gbp-connect" style={{
         padding: "12px 16px", marginBottom: 14, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
         borderLeft: `3px solid ${connected ? "var(--green)" : highlight ? "var(--accent)" : "var(--border)"}`,
         ...(highlight ? { border: "2px solid var(--accent)", background: "linear-gradient(135deg,#eef0ff,#f7f8ff)", animation: "eydiaPulse 2s infinite" } : {}),

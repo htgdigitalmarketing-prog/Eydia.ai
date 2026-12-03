@@ -12,6 +12,7 @@ import { SubscribeBanner, UpgradeModal } from "@/components/PlanGate";
 import { DialogHost } from "@/components/DialogHost";
 import { AssistantWidget } from "@/components/AssistantWidget";
 import { OnboardingTour } from "@/components/OnboardingTour";
+import { SetupGuide } from "@/components/SetupGuide";
 
 const ROLE_LABELS: Record<string, string> = {
   "super-admin": "Super Admin",
@@ -252,7 +253,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <UpgradeModal />
-        <OnboardingTour enabled={!user.is_super_admin && !impersonating} />
+        {/* Customers with a plan get the product-specific setup walkthrough; those
+            without one get the short generic intro. */}
+        {!user.is_super_admin && !impersonating && (user.plan_features && user.plan_features.length > 0
+          ? <SetupGuide planFeatures={user.plan_features} enabled />
+          : <OnboardingTour enabled />)}
         <DialogHost />
       </div>
     </UserContext.Provider>
