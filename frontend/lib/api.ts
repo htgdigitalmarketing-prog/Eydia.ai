@@ -83,8 +83,11 @@ async function request<T>(
       code: json?.code,
     };
     // A paid feature was hit without a qualifying plan → ask the shell to show
-    // the upgrade prompt. Every page gets this for free (no per-call handling).
-    if (err.code && UPGRADE_CODES.has(err.code) && typeof window !== "undefined") {
+    // the upgrade prompt. Only for ACTIONS the user took (POST/PUT/PATCH/DELETE),
+    // never for page-load reads (GET), so just viewing a dashboard never nags —
+    // the prompt appears only when they actually use a paid feature.
+    const method = (options.method ?? "GET").toUpperCase();
+    if (err.code && UPGRADE_CODES.has(err.code) && method !== "GET" && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("eydia:upgrade", { detail: { code: err.code, message: err.message } }));
     }
     throw err;

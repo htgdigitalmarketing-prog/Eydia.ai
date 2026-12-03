@@ -1651,7 +1651,7 @@ function GbpConnectBar() {
         </div>
         {conn.configured && (connected
           ? <button className="btn-mini" disabled={busy} onClick={disconnect}>Disconnect</button>
-          : <button className={highlight ? "btn" : "btn-mini"} style={highlight ? { width: "auto", padding: "10px 22px" } : undefined} disabled={busy} onClick={connect}>{busy ? "Redirecting…" : "Connect Google"}</button>)}
+          : <button data-tour="gbp-connect-btn" className={highlight ? "btn" : "btn-mini"} style={highlight ? { width: "auto", padding: "10px 22px" } : undefined} disabled={busy} onClick={connect}>{busy ? "Redirecting…" : "Connect Google"}</button>)}
       </div>
     </>
   );
