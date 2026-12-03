@@ -84,6 +84,13 @@ export default function BillingPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // The plan the customer picked on the website (remembered at selection), so we
+  // can highlight it here when they come to upgrade.
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  useEffect(() => {
+    try { setSelectedPlanId(localStorage.getItem("eydia_selected_plan")); } catch { /* ignore */ }
+  }, []);
+
   // Deep-link from the website (/billing?plan=<id>&checkout=1&cycle=yearly):
   // open that plan's checkout popup straight away, skipping the plans grid.
   const [autoOpened, setAutoOpened] = useState(false);
@@ -442,14 +449,17 @@ export default function BillingPage() {
               <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 18, marginBottom: 4 }}>
                 {plans.map((p, idx) => {
                   const isCurrent = p.id === currentPlanId;
-                  // Highlight the middle tier as "popular" (only when nothing is current).
-                  const isPopular = !currentPlanId && plans.length >= 3 && idx === Math.floor(plans.length / 2);
+                  const isSelected = !isCurrent && p.id === selectedPlanId;
+                  // Highlight the middle tier as "popular" (only when nothing is current/selected).
+                  const isPopular = !currentPlanId && !selectedPlanId && plans.length >= 3 && idx === Math.floor(plans.length / 2);
                   const feats = Object.keys(FEATURE_LABELS).filter((k) => p.features?.[k]);
                   return (
-                    <div key={p.id} className={`plan-card ${isCurrent ? "plan-card-current" : isPopular ? "plan-card-popular" : ""}`}>
+                    <div key={p.id} className={`plan-card ${isCurrent ? "plan-card-current" : (isSelected || isPopular) ? "plan-card-popular" : ""}`}
+                      style={isSelected ? { outline: "2px solid #2160ef", outlineOffset: 2 } : undefined}>
                       <div className="plan-card-top" />
                       {isCurrent && <div className="plan-ribbon" style={{ background: "var(--green, #0a7d47)" }}>CURRENT</div>}
-                      {isPopular && <div className="plan-ribbon">POPULAR</div>}
+                      {isSelected && <div className="plan-ribbon">YOUR PICK</div>}
+                      {!isSelected && isPopular && <div className="plan-ribbon">POPULAR</div>}
 
                       <h3 style={{ margin: "4px 0 2px", fontSize: 17 }}>{p.name}</h3>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 4, margin: "6px 0 2px" }}>

@@ -108,6 +108,22 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
     if (active && complete) { setActive(false); setSteps(null); } // auto-finish on real completion
   }, [active, complete]);
 
+  // Persist the Google-connect guidance: every time the user enters the GBP page
+  // while Google still isn't connected, re-show the connect step — even if they
+  // dismissed it earlier. It stops once Google is connected.
+  const wasOnGbp = useRef(false);
+  useEffect(() => {
+    const onGbp = pathname === "/gbp" || pathname.startsWith("/gbp/");
+    const entering = onGbp && !wasOnGbp.current;
+    wasOnGbp.current = onGbp;
+    if (!entering || !steps || complete) return;
+    if (!(needGbp && googleConn === false)) return;
+    const ci = steps.findIndex((s) => s.gate === "google");
+    setIdx(ci >= 0 ? ci : 0);
+    skipped.current = false;
+    setActive(true);
+  }, [pathname, steps, complete, needGbp, googleConn]);
+
   // Follow navigation: jump to the current page's step when the user moves there.
   useEffect(() => {
     if (!active || !steps) return;
@@ -152,8 +168,7 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
   function skip() {
     skipped.current = true;
     try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* ignore */ }
-    setActive(false);
-    setSteps(null);
+    setActive(false); // keep steps so the connect guide can return while Google is unconnected
   }
   function go(i: number) {
     if (!steps) return;

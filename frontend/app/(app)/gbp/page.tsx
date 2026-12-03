@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useUser } from "@/lib/user-context";
 import { toast, toastError, confirmDialog } from "@/lib/ui";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -63,6 +62,17 @@ function GbpDashboard() {
   }, [activeLoc]);
   useEffect(() => { loadOverview(); }, [loadOverview]);
 
+  // Whether the Google account is linked — used to highlight only ONE button at a
+  // time (Connect Google until linked, then Sync Profile).
+  const [googleConnected, setGoogleConnected] = useState(false);
+  useEffect(() => {
+    const t = getToken(); if (!t) return;
+    const load = () => api.gbp.connection(t).then((c) => setGoogleConnected(!!c.connected)).catch(() => {});
+    load();
+    const iv = setInterval(load, 5000); // reflect connection soon after OAuth returns
+    return () => clearInterval(iv);
+  }, []);
+
   async function sync() {
     const token = getToken();
     if (!token) return;
@@ -83,7 +93,7 @@ function GbpDashboard() {
       {/* Accounts & Locations — directly under the connection status, always visible. */}
       {overview && (
         <div style={{ marginBottom: 16 }}>
-          <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} />
+          <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} googleConnected={googleConnected} />
         </div>
       )}
 
@@ -212,8 +222,8 @@ const STAR_COLORS: Record<number, string> = { 1: "#ef4444", 2: "#f97316", 3: "#f
 /* Accounts & Locations — the active-profile switcher + connected locations, with
    an "All locations" popup (search + connect). Shown at the TOP of the dashboard;
    the rest of the dashboard shows data for the ACTIVE location only. */
-function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, syncStatus }:
-  { overview: GbpOverview; onSelectActive: (id: string) => void; onReload: () => void; onSync: () => void; busy: boolean; syncStatus: "idle" | "syncing" | "synced" | "failed" }) {
+function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, syncStatus, googleConnected }:
+  { overview: GbpOverview; onSelectActive: (id: string) => void; onReload: () => void; onSync: () => void; busy: boolean; syncStatus: "idle" | "syncing" | "synced" | "failed"; googleConnected?: boolean }) {
   const [popup, setPopup] = useState(false);
   const [q, setQ] = useState("");
 
@@ -276,8 +286,9 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
               fontSize: 14, fontWeight: 800, cursor: busy ? "default" : "pointer", color: "#fff",
               background: syncStatus === "failed" ? "#dc2626" : "var(--brand-grad, var(--accent))",
               boxShadow: "0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent)", opacity: busy ? 0.85 : 1,
-              // Pulse to draw attention until the first successful sync of the session.
-              animation: (syncStatus === "idle" || syncStatus === "failed") ? "eydiaSyncPulse 1.8s ease-in-out infinite" : undefined,
+              // Highlight ONE button at a time: only pulse Sync once Google is
+              // connected (before that, Connect Google is the highlighted step).
+              animation: (googleConnected && (syncStatus === "idle" || syncStatus === "failed")) ? "eydiaSyncPulse 1.8s ease-in-out infinite" : undefined,
             }}
             title="Sync the active business profile from Google"
           >
@@ -1613,8 +1624,6 @@ function GbpConnectBar() {
   const [conn, setConn] = useState<GbpConnection | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const user = useUser();
-  const hasPlan = user.is_super_admin || user.subscription?.status === "active" || user.subscription?.status === "trialing";
 
   const load = useCallback(() => { const token = getToken(); if (!token) return; api.gbp.connection(token).then(setConn).catch(() => {}); }, []);
   useEffect(() => { load(); }, [load]);
@@ -1628,9 +1637,9 @@ function GbpConnectBar() {
 
   if (!conn) return null;
   const connected = conn.connected;
-  // Highlight the Connect CTA for clients who haven't bought a plan and haven't
-  // connected yet, so it's obvious how to get started.
-  const highlight = conn.configured && !connected && !hasPlan;
+  // Keep the Connect CTA highlighted for EVERYONE until Google is connected, so
+  // the connect instruction stays visible until it's actually done.
+  const highlight = conn.configured && !connected;
   return (
     <>
       {highlight && <style>{`@keyframes eydiaPulse{0%,100%{box-shadow:0 0 0 0 rgba(91,107,245,.45)}50%{box-shadow:0 0 0 12px rgba(91,107,245,0)}}`}</style>}

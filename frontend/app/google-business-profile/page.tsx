@@ -67,7 +67,11 @@ export default function GoogleLanding() {
   // shows just Google pricing. Fall back to any GBP plan, then all.
   const gbpOnly = (livePlans ?? []).filter((p) => p.features?.dash_gbp && !p.features?.dash_whatsapp);
   const gbpAny = (livePlans ?? []).filter((p) => p.features?.dash_gbp);
-  const planHref = (id: string) => loggedIn ? `/billing?plan=${id}&checkout=1&cycle=yearly` : `/register?plan=${id}&cycle=yearly`;
+  // Selecting a plan opens its dashboard (GBP). Logged-in goes straight there;
+  // logged-out registers first, then lands on the same dashboard. The chosen
+  // plan is remembered so it's highlighted when they go to upgrade.
+  const pickPlan = (id: string) => { try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
+  const planHref = (id: string) => loggedIn ? "/gbp" : `/register?plan=${id}&dash=${encodeURIComponent("/gbp")}`;
   const sourcePlans = gbpOnly.length > 0 ? gbpOnly : (gbpAny.length > 0 ? gbpAny : (livePlans ?? []));
   const pricingCards = livePlans === null ? null : sourcePlans.map((p, i) => ({
     id: p.id,
@@ -165,7 +169,7 @@ export default function GoogleLanding() {
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}
                 </ul>
-                <Link href={p.free ? cta : planHref(p.id)} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
+                <Link href={p.free ? cta : planHref(p.id)} onClick={() => pickPlan(p.id)} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
               </div>
             ))}
           </div>

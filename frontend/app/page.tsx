@@ -61,9 +61,10 @@ export default function Landing() {
 
   const inr0 = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
   // Real plans only (from the backend). null = still loading → no fake cards.
-  // Click a plan → its checkout: logged-in straight to billing, else register
-  // first (which then forwards to the same checkout). Free plans skip checkout.
-  const planHref = (id: string) => loggedIn ? `/billing?plan=${id}&checkout=1&cycle=yearly` : `/register?plan=${id}&cycle=yearly`;
+  // Click a plan → open the dashboard (logged-in), else register first then land
+  // on the dashboard. The chosen plan is remembered for later upgrade highlight.
+  const pickPlan = (id: string) => { try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
+  const planHref = (id: string) => loggedIn ? "/dashboard" : `/register?plan=${id}&dash=${encodeURIComponent("/dashboard")}`;
   const pricingCards = livePlans === null ? null : livePlans.map((p, i) => ({
     id: p.id,
     name: p.name,
@@ -364,7 +365,7 @@ export default function Landing() {
                 <ul className="lph-plan-feats">
                   {p.feats.map((x) => <li key={x}>✓ {x}</li>)}
                 </ul>
-                <Link href={p.free ? cta : planHref(p.id)} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
+                <Link href={p.free ? cta : planHref(p.id)} onClick={() => pickPlan(p.id)} className={`lph-btn ${p.popular ? "lph-btn-grad" : "lph-btn-outline"} lph-btn-block`}>{p.cta}</Link>
               </div>
             ))}
           </div>

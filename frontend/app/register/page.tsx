@@ -42,16 +42,13 @@ export default function RegisterPage() {
     try {
       const data = await api.verifyOtp({ phone, code, register: true });
       saveToken(data.token);
-      // If the customer came from a specific plan on the website, take them
-      // straight to that plan's checkout instead of the generic dashboard.
+      // If the customer came from a specific plan on the website, remember it
+      // (for later upgrade highlight) and open that plan's dashboard.
       const u = new URLSearchParams(window.location.search);
       const plan = u.get("plan");
-      if (plan) {
-        const cycle = u.get("cycle");
-        router.push(`/billing?plan=${encodeURIComponent(plan)}&checkout=1${cycle ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
-      } else {
-        router.push("/dashboard");
-      }
+      if (plan) { try { localStorage.setItem("eydia_selected_plan", plan); } catch { /* ignore */ } }
+      const dash = u.get("dash");
+      router.push(dash && dash.startsWith("/") ? dash : "/dashboard");
     } catch (err) {
       setError((err as ApiError).message ?? "That code is invalid or expired.");
     } finally {
