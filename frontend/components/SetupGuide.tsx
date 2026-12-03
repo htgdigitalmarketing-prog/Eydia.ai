@@ -1,259 +1,159 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 
-// Product-aware setup guide. It walks a customer step-by-step through setting up
-// each dashboard their plan unlocks (open → connect → sync → choose a location …),
-// spotlighting the exact button and dimming the rest. It keeps guiding — for new
-// AND existing users — until the setup is actually done (a GBP location connected,
-// a WhatsApp number connected), then disappears on its own. "Skip" hides it for
-// the current browser session; it returns next visit until setup is complete.
+// Mandatory, state-driven GBP setup guide. It walks the user through connecting
+// Google step by step — highlighting ONLY the button they need to tap right now
+// and blurring the rest — and advances automatically as each step is completed.
+// There are no Next/Skip buttons; the guide only appears once the relevant button
+// is on screen (it never covers the whole screen), so the dashboard is always
+// usable. It disappears once a location is connected and synced.
 
-type Step = { path: string; selector?: string; title: string; body: string; gate?: "google" };
+type Step = { sel: string; title: string; body: string };
 
-const SEQ: Record<string, Step[]> = {
-  dash_gbp: [
-    { path: "/dashboard", selector: '[data-tour="dash_gbp"]', title: "Google Reviews / GBP", body: "This is your Google dashboard. Click Next to open it and set it up step by step." },
-    { path: "/gbp", selector: '[data-tour="gbp-connect-btn"]', gate: "google", title: "Step 1 — Connect Google", body: "Click the highlighted Connect Google button to link your Google Business Profile — it's free. We'll move to the next step automatically once it's connected." },
-    { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 2 — Sync your profile", body: "Click Sync Profile to pull your live Google locations and reviews into Eydia." },
-    { path: "/gbp", selector: '[data-tour="gbp-locations"]', title: "Step 3 — Connect your location", body: "Open All locations, click Connect on the business you want to manage, then set it active." },
-    { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 4 — Sync your location", body: "Sync once more to pull the connected location's reviews, posts and insights. That completes setup!" },
-  ],
-  dash_whatsapp: [
-    { path: "/dashboard", selector: '[data-tour="dash_whatsapp"]', title: "WhatsApp Marketing", body: "This is your WhatsApp dashboard. Click Next to connect your number." },
-    { path: "/whatsapp", selector: '[data-tour="wa-connect"]', title: "Connect WhatsApp", body: "Connect your WhatsApp Business number here to send messages, run campaigns and use the AI chatbot." },
-  ],
-  dash_leads: [
-    { path: "/dashboard", selector: '[data-tour="dash_leads"]', title: "Lead Management", body: "This is your Leads dashboard. Click Next to open it." },
-    { path: "/leads", title: "Capture & convert 🎉", body: "Track, assign and follow up every lead here — from Google, Meta or added manually — to win more business." },
-  ],
-};
+const STEPS: Step[] = [
+  { sel: '[data-tour="gbp-connect-btn"]', title: "Step 1 of 4 — Connect Google", body: "Tap the highlighted Connect Google button to link your Google Business Profile. It's free." },
+  { sel: '[data-tour="gbp-sync"]', title: "Step 2 of 4 — Sync locations", body: "Tap Sync Profile to pull your business locations from Google." },
+  { sel: '[data-tour="gbp-locations"]', title: "Step 3 of 4 — Select your location", body: "Open All locations and tap Connect on the business you want to manage." },
+  { sel: '[data-tour="gbp-sync"]', title: "Step 4 of 4 — Sync profile", body: "Tap Sync Profile again to load your location's reviews, posts and insights." },
+];
 
-const PRODUCT_ORDER = ["dash_gbp", "dash_whatsapp", "dash_leads"];
-
-export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures: string[] | null | undefined; accountKey: string; enabled: boolean }) {
+export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] | null | undefined; enabled: boolean; accountKey?: string }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const SKIP_KEY = `eydia_setup_skip_${accountKey}`;
+  const needGbp = (planFeatures && planFeatures.length ? planFeatures : ["dash_gbp"]).includes("dash_gbp");
+  const onGbp = pathname === "/gbp" || pathname.startsWith("/gbp/");
 
-  const products = (planFeatures && planFeatures.length ? planFeatures : ["dash_gbp"]).filter((k) => PRODUCT_ORDER.includes(k));
-  const prodKey = products.join(",");
-  const needGbp = products.includes("dash_gbp");
-  const needWa = products.includes("dash_whatsapp");
-
-  const [gbpConn, setGbpConn] = useState<boolean | null>(null);
   const [googleConn, setGoogleConn] = useState<boolean | null>(null);
-  const [waConn, setWaConn] = useState<boolean | null>(null);
-  const [steps, setSteps] = useState<Step[] | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [active, setActive] = useState(false);
+  const [slotsUsed, setSlotsUsed] = useState<number | null>(null);
+  const [availLocs, setAvailLocs] = useState<number | null>(null);
+  const [lastSynced, setLastSynced] = useState<string | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const skipped = useRef(false);
+  const syncBaseline = useRef<string | null | undefined>(undefined);
 
-  // Real setup state → decides whether the guide still needs to run.
-  const checkState = useCallback(async () => {
+  const check = useCallback(async () => {
     const token = getToken();
     if (!token) return;
-    if (needGbp) {
-      try {
-        const o = await api.gbp.overview(token);
-        const used = o.slots_used ?? o.slots_connected ?? (o.locations?.filter((l) => !l.locked).length ?? 0);
-        setGbpConn((used ?? 0) >= 1);
-      } catch { setGbpConn(false); }
-      // Whether the Google ACCOUNT is linked (separate from a connected location).
-      try { const c = await api.gbp.connection(token); setGoogleConn(!!c.connected); }
-      catch { setGoogleConn(false); }
+    try { const c = await api.gbp.connection(token); setGoogleConn(!!c.connected); } catch { setGoogleConn(false); }
+    try {
+      const o = await api.gbp.overview(token);
+      const used = o.slots_used ?? o.slots_connected ?? (o.locations?.filter((l) => !l.locked).length ?? 0);
+      setSlotsUsed(used ?? 0);
+      setAvailLocs((o.hidden_locations?.length ?? 0) + (used ?? 0));
+      setLastSynced(o.summary?.last_synced_at ?? null);
+    } catch { setSlotsUsed((v) => v ?? 0); setAvailLocs((v) => v ?? 0); }
+  }, []);
+
+  // Poll setup state only while it matters (GBP page + plan with GBP).
+  useEffect(() => {
+    if (!enabled || !needGbp || !onGbp) return;
+    check();
+    const iv = setInterval(check, 3500);
+    return () => clearInterval(iv);
+  }, [enabled, needGbp, onGbp, check]);
+
+  // Baseline the synced time the moment a location is connected, so step 4
+  // completes only after the user syncs again.
+  useEffect(() => {
+    if ((slotsUsed ?? 0) >= 1) {
+      if (syncBaseline.current === undefined) syncBaseline.current = lastSynced ?? null;
+    } else {
+      syncBaseline.current = undefined;
     }
-    if (needWa) {
-      try { const r = await api.whatsapp.numbers(token); setWaConn((r.numbers?.length ?? 0) >= 1); }
-      catch { setWaConn(false); }
-    }
-  }, [needGbp, needWa]);
+  }, [slotsUsed, lastSynced]);
 
-  // On mount: unless dismissed this session, build the sequence + fetch state.
-  useEffect(() => {
-    if (!enabled) return;
-    try { if (sessionStorage.getItem(SKIP_KEY) === "1") { skipped.current = true; return; } } catch { /* ignore */ }
-    if (products.length === 0) return;
-    setSteps(products.flatMap((k) => SEQ[k] ?? []));
-    checkState();
-  }, [enabled, prodKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = googleConn !== null && slotsUsed !== null;
+  const done = [
+    googleConn === true,
+    (availLocs ?? 0) > 0 || (slotsUsed ?? 0) >= 1,
+    (slotsUsed ?? 0) >= 1,
+    (slotsUsed ?? 0) >= 1 && syncBaseline.current !== undefined && lastSynced != null && lastSynced !== syncBaseline.current,
+  ];
+  const idx = done.findIndex((d) => !d);
+  const active = enabled && needGbp && onGbp && ready && idx >= 0;
+  const step = idx >= 0 ? STEPS[idx] : null;
 
-  const complete = (!needGbp || gbpConn === true) && (!needWa || waConn === true);
-  const stateReady = (!needGbp || gbpConn !== null) && (!needWa || waConn !== null);
-
-  // Activate once we know the state and setup is still incomplete.
-  useEffect(() => {
-    if (active || skipped.current || !steps || !stateReady) return;
-    if (complete) { setSteps(null); return; } // already set up → nothing to do
-    const seq = steps;
-    let start = 0;
-    const here = seq.findIndex((s) => s.path === pathname || pathname.startsWith(s.path + "/"));
-    if (here > 0) start = here;
-    setIdx(start);
-    const t = setTimeout(() => setActive(true), 700);
-    return () => clearTimeout(t);
-  }, [steps, stateReady, complete, active]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Poll state while active so the guide disappears the moment setup completes.
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(checkState, 4000);
-    return () => clearInterval(t);
-  }, [active, checkState]);
-  useEffect(() => {
-    if (active && complete) { setActive(false); setSteps(null); } // auto-finish on real completion
-  }, [active, complete]);
-
-  // Persist the Google-connect guidance: every time the user enters the GBP page
-  // while Google still isn't connected, re-show the connect step — even if they
-  // dismissed it earlier. It stops once Google is connected.
-  const wasOnGbp = useRef(false);
-  useEffect(() => {
-    const onGbp = pathname === "/gbp" || pathname.startsWith("/gbp/");
-    const entering = onGbp && !wasOnGbp.current;
-    wasOnGbp.current = onGbp;
-    if (!entering || !steps || complete) return;
-    if (!(needGbp && googleConn === false)) return;
-    const ci = steps.findIndex((s) => s.gate === "google");
-    setIdx(ci >= 0 ? ci : 0);
-    skipped.current = false;
-    setActive(true);
-  }, [pathname, steps, complete, needGbp, googleConn]);
-
-  // Follow navigation: jump to the current page's step when the user moves there.
-  useEffect(() => {
-    if (!active || !steps) return;
-    const cur = steps[idx];
-    if (cur && (cur.path === pathname || pathname.startsWith(cur.path + "/"))) return;
-    const ahead = steps.findIndex((s, i) => i > idx && (s.path === pathname || pathname.startsWith(s.path + "/")));
-    if (ahead >= 0) setIdx(ahead);
-  }, [pathname, active, steps, idx]);
-
-  const step = steps?.[idx];
-  const onThisPage = !!step && (step.path === pathname || pathname.startsWith(step.path + "/"));
-
-  // Auto-advance past a gated step once its condition is met — e.g. after the
-  // user connects Google, move straight to the Sync step (no extra click).
+  // Scroll the highlighted element into view when the step changes (mobile).
+  const lastStep = useRef<number>(-1);
   useEffect(() => {
     if (!active || !step) return;
-    if (step.gate === "google" && googleConn === true && steps && idx < steps.length - 1) {
-      setIdx(idx + 1);
+    if (idx !== lastStep.current) {
+      const el = document.querySelector(step.sel) as HTMLElement | null;
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      lastStep.current = idx;
     }
-  }, [active, step, googleConn, idx, steps]);
+  }, [active, idx, step]);
 
   const measure = useCallback(() => {
-    if (!step?.selector) { setRect(null); return; }
-    const el = document.querySelector(step.selector) as HTMLElement | null;
+    if (!step) { setRect(null); return; }
+    const el = document.querySelector(step.sel) as HTMLElement | null;
     setRect(el ? el.getBoundingClientRect() : null);
   }, [step]);
 
   useEffect(() => {
-    if (!active || !onThisPage) return;
+    if (!active) { setRect(null); return; }
     measure();
     const on = () => measure();
     window.addEventListener("resize", on);
     window.addEventListener("scroll", on, true);
-    const t = setInterval(measure, 400);
+    const t = setInterval(measure, 350);
     return () => {
       window.removeEventListener("resize", on);
       window.removeEventListener("scroll", on, true);
       clearInterval(t);
     };
-  }, [active, onThisPage, measure]);
+  }, [active, measure]);
 
-  function skip() {
-    skipped.current = true;
-    try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* ignore */ }
-    setActive(false); // keep steps so the connect guide can return while Google is unconnected
-  }
-  function go(i: number) {
-    if (!steps) return;
-    if (i >= steps.length) { skip(); return; } // reached the end → dismiss for this session
-    setIdx(i);
-    if (steps[i].path !== pathname) router.push(steps[i].path);
-  }
+  // IMPORTANT: only render the overlay when the target button is actually found.
+  // Never a full-screen blocker — so the dashboard always opens and stays usable.
+  if (!active || !step || !rect || rect.width === 0) return null;
 
-  if (!active || !steps || !step || !onThisPage) return null;
-
-  const total = steps.length;
   const pad = 8;
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const spot = rect && rect.width > 0
-    ? { top: rect.top - pad, left: rect.left - pad, w: rect.width + pad * 2, h: rect.height + pad * 2 }
-    : null;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const spot = { top: rect.top - pad, left: rect.left - pad, w: rect.width + pad * 2, h: rect.height + pad * 2 };
 
-  const cardW = Math.min(360, vw - 32);
-  let cardStyle: React.CSSProperties;
-  if (spot) {
-    const below = spot.top + spot.h + 16;
-    const placeBelow = below + 210 < vh;
-    const top = placeBelow ? below : Math.max(16, spot.top - 222);
-    const left = Math.min(Math.max(16, spot.left), vw - cardW - 16);
-    cardStyle = { position: "fixed", top, left, width: cardW };
-  } else {
-    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: cardW };
-  }
+  const cardW = Math.min(360, vw - 24);
+  const below = spot.top + spot.h + 14;
+  const placeBelow = below + 150 < vh;
+  const cardTop = placeBelow ? below : Math.max(12, spot.top - 162);
+  const cardLeft = Math.min(Math.max(12, spot.left), vw - cardW - 12);
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 4000, pointerEvents: "none" }}>
-      {spot ? (
-        <>
-          {/* Blur + tint everything AROUND the highlighted element (4 strips), so
-              only the spotlighted button stays sharp and clickable. */}
-          {([
-            { top: 0, left: 0, right: 0, height: Math.max(0, spot.top) },
-            { top: spot.top + spot.h, left: 0, right: 0, bottom: 0 },
-            { top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h },
-            { top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h },
-          ] as React.CSSProperties[]).map((s, i) => (
-            <div key={i} style={{
-              position: "fixed", ...s, pointerEvents: "auto",
-              background: "rgba(15,23,42,.30)",
-              backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
-            }} />
-          ))}
-          {/* Highlight ring around the spotlighted element (visual only). */}
-          <div style={{
-            position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
-            borderRadius: 12, outline: "3px solid #2160ef", outlineOffset: 2,
-            boxShadow: "0 0 0 4px rgba(33,96,239,.25)", transition: "all .2s ease", pointerEvents: "none",
-          }} />
-        </>
-      ) : (
-        <div style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.35)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", pointerEvents: "auto" }} />
-      )}
+      {/* Blur + tint everything AROUND the highlighted button (4 strips). */}
+      {([
+        { top: 0, left: 0, right: 0, height: Math.max(0, spot.top) },
+        { top: spot.top + spot.h, left: 0, right: 0, bottom: 0 },
+        { top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h },
+        { top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h },
+      ] as React.CSSProperties[]).map((s, i) => (
+        <div key={i} style={{
+          position: "fixed", ...s, pointerEvents: "auto",
+          background: "rgba(15,23,42,.30)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
+        }} />
+      ))}
+      {/* Highlight ring (the button inside stays sharp + clickable). */}
       <div style={{
-        ...cardStyle, pointerEvents: "auto", background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "18px 20px",
+        position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
+        borderRadius: 12, outline: "3px solid #2160ef", outlineOffset: 2,
+        boxShadow: "0 0 0 4px rgba(33,96,239,.25)", transition: "all .2s ease", pointerEvents: "none",
+      }} />
+      {/* Instruction card — no buttons; advances on its own. */}
+      <div style={{
+        position: "fixed", top: cardTop, left: cardLeft, width: cardW, pointerEvents: "auto",
+        background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "16px 18px",
         boxShadow: "0 24px 60px rgba(0,0,0,.35)", border: "1px solid #e6e9f2",
       }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: "#2160ef", letterSpacing: ".04em" }}>SETUP {idx + 1} / {total}</span>
-          <button onClick={skip} style={{ border: "none", background: "transparent", color: "#9aa3b5", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Skip ✕</button>
-        </div>
-        <h3 style={{ margin: "0 0 6px", fontSize: 17 }}>{step.title}</h3>
-        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "#475069" }}>{step.body}</p>
-        {step.selector && !spot && (
-          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#16a34a", fontWeight: 700 }}>✓ Already done this? Click Next to continue.</p>
-        )}
-        <div style={{ display: "flex", gap: 5, margin: "14px 0" }}>
-          {steps.map((_, k) => (
-            <span key={k} style={{ height: 5, flex: 1, borderRadius: 4, background: k <= idx ? "#2160ef" : "#e6e9f2" }} />
+        <div style={{ fontSize: 11, fontWeight: 800, color: "#2160ef", letterSpacing: ".04em", marginBottom: 4 }}>GOOGLE SETUP</div>
+        <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>{step.title}</h3>
+        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "#475069" }}>{step.body}</p>
+        <div style={{ display: "flex", gap: 5, marginTop: 12 }}>
+          {STEPS.map((_, k) => (
+            <span key={k} style={{ height: 5, flex: 1, borderRadius: 4, background: k < idx ? "#16a34a" : k === idx ? "#2160ef" : "#e6e9f2" }} />
           ))}
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <button onClick={() => go(idx - 1)} disabled={idx === 0}
-            style={{ border: "1px solid #e6e9f2", background: "#fff", color: idx === 0 ? "#c4cad6" : "#475069", borderRadius: 10, padding: "9px 16px", fontSize: 13.5, fontWeight: 700, cursor: idx === 0 ? "default" : "pointer" }}>
-            Back
-          </button>
-          <button onClick={() => go(idx + 1)}
-            style={{ border: "none", background: "linear-gradient(120deg,#2160ef,#6a22f0)", color: "#fff", borderRadius: 10, padding: "9px 20px", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>
-            {idx >= total - 1 ? "Got it" : "Next →"}
-          </button>
         </div>
       </div>
     </div>
