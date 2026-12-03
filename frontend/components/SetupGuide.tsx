@@ -12,12 +12,12 @@ import { getToken } from "@/lib/auth";
 // a WhatsApp number connected), then disappears on its own. "Skip" hides it for
 // the current browser session; it returns next visit until setup is complete.
 
-type Step = { path: string; selector?: string; title: string; body: string };
+type Step = { path: string; selector?: string; title: string; body: string; gate?: "google" };
 
 const SEQ: Record<string, Step[]> = {
   dash_gbp: [
     { path: "/dashboard", selector: '[data-tour="dash_gbp"]', title: "Google Reviews / GBP", body: "This is your Google dashboard. Click Next to open it and set it up step by step." },
-    { path: "/gbp", selector: '[data-tour="gbp-connect-btn"]', title: "Step 1 — Connect Google", body: "Click Connect Google to link your Google Business Profile — it's free. We'll continue here once you're back." },
+    { path: "/gbp", selector: '[data-tour="gbp-connect-btn"]', gate: "google", title: "Step 1 — Connect Google", body: "Click the highlighted Connect Google button to link your Google Business Profile — it's free. We'll move to the next step automatically once it's connected." },
     { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 2 — Sync your profile", body: "Click Sync Profile to pull your live Google locations and reviews into Eydia." },
     { path: "/gbp", selector: '[data-tour="gbp-locations"]', title: "Step 3 — Connect your location", body: "Open All locations, click Connect on the business you want to manage, then set it active." },
     { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 4 — Sync your location", body: "Sync once more to pull the connected location's reviews, posts and insights. That completes setup!" },
@@ -45,6 +45,7 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
   const needWa = products.includes("dash_whatsapp");
 
   const [gbpConn, setGbpConn] = useState<boolean | null>(null);
+  const [googleConn, setGoogleConn] = useState<boolean | null>(null);
   const [waConn, setWaConn] = useState<boolean | null>(null);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [idx, setIdx] = useState(0);
@@ -62,6 +63,9 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
         const used = o.slots_used ?? o.slots_connected ?? (o.locations?.filter((l) => !l.locked).length ?? 0);
         setGbpConn((used ?? 0) >= 1);
       } catch { setGbpConn(false); }
+      // Whether the Google ACCOUNT is linked (separate from a connected location).
+      try { const c = await api.gbp.connection(token); setGoogleConn(!!c.connected); }
+      catch { setGoogleConn(false); }
     }
     if (needWa) {
       try { const r = await api.whatsapp.numbers(token); setWaConn((r.numbers?.length ?? 0) >= 1); }
@@ -115,6 +119,15 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
 
   const step = steps?.[idx];
   const onThisPage = !!step && (step.path === pathname || pathname.startsWith(step.path + "/"));
+
+  // Auto-advance past a gated step once its condition is met — e.g. after the
+  // user connects Google, move straight to the Sync step (no extra click).
+  useEffect(() => {
+    if (!active || !step) return;
+    if (step.gate === "google" && googleConn === true && steps && idx < steps.length - 1) {
+      setIdx(idx + 1);
+    }
+  }, [active, step, googleConn, idx, steps]);
 
   const measure = useCallback(() => {
     if (!step?.selector) { setRect(null); return; }
@@ -172,17 +185,27 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 4000 }}>
-      <div style={{ position: "absolute", inset: 0, background: spot ? "transparent" : "rgba(15,23,42,.62)" }} />
-      {spot && (
-        <div style={{
-          position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
-          borderRadius: 12, boxShadow: "0 0 0 9999px rgba(15,23,42,.62)",
-          outline: "3px solid #2160ef", outlineOffset: 2, transition: "all .25s ease", pointerEvents: "none",
-        }} />
+    <div style={{ position: "fixed", inset: 0, zIndex: 4000, pointerEvents: "none" }}>
+      {spot ? (
+        <>
+          {/* Dim + ring (visual only). */}
+          <div style={{
+            position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
+            borderRadius: 12, boxShadow: "0 0 0 9999px rgba(15,23,42,.62)",
+            outline: "3px solid #2160ef", outlineOffset: 2, transition: "all .25s ease", pointerEvents: "none",
+          }} />
+          {/* Click blockers AROUND the spotlight — the highlighted element stays
+              clickable so the user can actually press it (e.g. Connect Google). */}
+          <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, spot.top), pointerEvents: "auto" }} />
+          <div style={{ position: "fixed", top: spot.top + spot.h, left: 0, right: 0, bottom: 0, pointerEvents: "auto" }} />
+          <div style={{ position: "fixed", top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h, pointerEvents: "auto" }} />
+          <div style={{ position: "fixed", top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h, pointerEvents: "auto" }} />
+        </>
+      ) : (
+        <div style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.62)", pointerEvents: "auto" }} />
       )}
       <div style={{
-        ...cardStyle, background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "18px 20px",
+        ...cardStyle, pointerEvents: "auto", background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "18px 20px",
         boxShadow: "0 24px 60px rgba(0,0,0,.35)", border: "1px solid #e6e9f2",
       }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
