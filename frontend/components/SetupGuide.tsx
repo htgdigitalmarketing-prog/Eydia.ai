@@ -30,14 +30,15 @@ const SEQ: Record<string, Step[]> = {
   ],
 };
 
-const DONE_KEY = "eydia_setup_done_v1";
-const POS_KEY = "eydia_setup_pos_v1";
 const PRODUCT_ORDER = ["dash_gbp", "dash_whatsapp", "dash_leads"];
 
-export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] | null | undefined; enabled: boolean }) {
+export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures: string[] | null | undefined; accountKey: string; enabled: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const built = useRef(false);
+  // Per-account keys so every new workspace is guided once (not once per browser).
+  const DONE_KEY = `eydia_setup_done_${accountKey}`;
+  const POS_KEY = `eydia_setup_pos_${accountKey}`;
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [active, setActive] = useState(false);
@@ -66,6 +67,20 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
 
   const step = steps?.[idx];
   const onThisPage = !!step && (step.path === pathname || pathname.startsWith(step.path + "/"));
+
+  // When the user navigates to a page that belongs to a later step (e.g. opens
+  // the GBP dashboard directly, or clicks a dashboard card instead of "Next"),
+  // jump the guide forward to that page's first step so it keeps guiding.
+  useEffect(() => {
+    if (!active || !steps) return;
+    const cur = steps[idx];
+    if (cur && (cur.path === pathname || pathname.startsWith(cur.path + "/"))) return;
+    const ahead = steps.findIndex((s, i) => i > idx && (s.path === pathname || pathname.startsWith(s.path + "/")));
+    if (ahead >= 0) {
+      setIdx(ahead);
+      try { localStorage.setItem(POS_KEY, String(ahead)); } catch { /* ignore */ }
+    }
+  }, [pathname, active, steps, idx]);
 
   const measure = useCallback(() => {
     if (!step?.selector) { setRect(null); return; }

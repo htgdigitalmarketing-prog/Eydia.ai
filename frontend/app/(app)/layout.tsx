@@ -258,6 +258,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {!user.is_super_admin && !impersonating && (
           <SetupGuide
             planFeatures={user.plan_features && user.plan_features.length > 0 ? user.plan_features : ["dash_gbp"]}
+            accountKey={user.id}
             enabled
           />
         )}
