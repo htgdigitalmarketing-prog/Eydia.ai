@@ -1,0 +1,29 @@
+User-agent: *
+Allow: /
+
+# Private / auth-only areas — no SEO value
+Disallow: /login
+Disallow: /register
+Disallow: /auth
+Disallow: /delete-account
+Disallow: /dashboard
+Disallow: /inbox
+Disallow: /gbp
+Disallow: /leads
+Disallow: /billing
+Disallow: /settings
+Disallow: /companies
+Disallow: /plans
+Disallow: /campaigns
+Disallow: /contacts
+Disallow: /templates
+Disallow: /chatbot
+Disallow: /automations
+Disallow: /seo
+Disallow: /ai-studio
+Disallow: /social
+Disallow: /invoicing
+Disallow: /team
+Disallow: /profile
+
+Sitemap: https://eydia.in/sitemap.xml

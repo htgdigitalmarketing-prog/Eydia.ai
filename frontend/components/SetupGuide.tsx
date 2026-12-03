@@ -203,21 +203,29 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
     <div style={{ position: "fixed", inset: 0, zIndex: 4000, pointerEvents: "none" }}>
       {spot ? (
         <>
-          {/* Dim + ring (visual only). */}
+          {/* Blur + tint everything AROUND the highlighted element (4 strips), so
+              only the spotlighted button stays sharp and clickable. */}
+          {([
+            { top: 0, left: 0, right: 0, height: Math.max(0, spot.top) },
+            { top: spot.top + spot.h, left: 0, right: 0, bottom: 0 },
+            { top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h },
+            { top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h },
+          ] as React.CSSProperties[]).map((s, i) => (
+            <div key={i} style={{
+              position: "fixed", ...s, pointerEvents: "auto",
+              background: "rgba(15,23,42,.30)",
+              backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
+            }} />
+          ))}
+          {/* Highlight ring around the spotlighted element (visual only). */}
           <div style={{
             position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
-            borderRadius: 12, boxShadow: "0 0 0 9999px rgba(15,23,42,.62)",
-            outline: "3px solid #2160ef", outlineOffset: 2, transition: "all .25s ease", pointerEvents: "none",
+            borderRadius: 12, outline: "3px solid #2160ef", outlineOffset: 2,
+            boxShadow: "0 0 0 4px rgba(33,96,239,.25)", transition: "all .2s ease", pointerEvents: "none",
           }} />
-          {/* Click blockers AROUND the spotlight — the highlighted element stays
-              clickable so the user can actually press it (e.g. Connect Google). */}
-          <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: Math.max(0, spot.top), pointerEvents: "auto" }} />
-          <div style={{ position: "fixed", top: spot.top + spot.h, left: 0, right: 0, bottom: 0, pointerEvents: "auto" }} />
-          <div style={{ position: "fixed", top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h, pointerEvents: "auto" }} />
-          <div style={{ position: "fixed", top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h, pointerEvents: "auto" }} />
         </>
       ) : (
-        <div style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.62)", pointerEvents: "auto" }} />
+        <div style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.35)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)", pointerEvents: "auto" }} />
       )}
       <div style={{
         ...cardStyle, pointerEvents: "auto", background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "18px 20px",
