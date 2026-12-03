@@ -11,7 +11,6 @@ import { Preloader } from "@/components/Preloader";
 import { SubscribeBanner, UpgradeModal } from "@/components/PlanGate";
 import { DialogHost } from "@/components/DialogHost";
 import { AssistantWidget } from "@/components/AssistantWidget";
-import { OnboardingTour } from "@/components/OnboardingTour";
 import { SetupGuide } from "@/components/SetupGuide";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -253,11 +252,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <UpgradeModal />
-        {/* Customers with a plan get the product-specific setup walkthrough; those
-            without one get the short generic intro. */}
-        {!user.is_super_admin && !impersonating && (user.plan_features && user.plan_features.length > 0
-          ? <SetupGuide planFeatures={user.plan_features} enabled />
-          : <OnboardingTour enabled />)}
+        {/* First-time setup walkthrough. Paid customers are guided through every
+            dashboard their plan unlocks; free/no-plan users are still guided
+            through the free GBP flow (connect → sync → choose a location). */}
+        {!user.is_super_admin && !impersonating && (
+          <SetupGuide
+            planFeatures={user.plan_features && user.plan_features.length > 0 ? user.plan_features : ["dash_gbp"]}
+            enabled
+          />
+        )}
         <DialogHost />
       </div>
     </UserContext.Provider>

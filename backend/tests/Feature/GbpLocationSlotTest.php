@@ -69,6 +69,26 @@ class GbpLocationSlotTest extends TestCase
         return $this->actingAs($o, 'api')->postJson("/api/v1/gbp/locations/{$l->uuid}/connect");
     }
 
+    /** A free (no-plan) tenant can connect one location and sync it before buying. */
+    public function test_free_tenant_can_connect_one_location_without_a_plan(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'company_name' => 'Free Co', 'name' => 'Free', 'email' => 'free@acme.test',
+            'password' => 'Password123', 'password_confirmation' => 'Password123',
+        ])->assertCreated();
+        $owner = User::withoutGlobalScopes()->where('email', 'free@acme.test')->first();
+        // No subscription — this is the free / Starter tenant.
+
+        $locs = $this->makeLocations($owner, 2);
+
+        // First location connects (free tenants get a single slot).
+        $this->connect($owner, $locs[0])->assertOk();
+
+        // A second exceeds the free 1-slot limit → a clear limit message (not the
+        // generic "upgrade to continue" paywall).
+        $this->connect($owner, $locs[1])->assertStatus(422);
+    }
+
     private function disconnect(User $o, GbpLocation $l)
     {
         return $this->actingAs($o, 'api')->postJson("/api/v1/gbp/locations/{$l->uuid}/disconnect");

@@ -16,7 +16,7 @@ const SEQ: Record<string, Step[]> = {
     { path: "/gbp", selector: '[data-tour="gbp-connect"]', title: "Step 1 — Connect Google", body: "Connect your Google Business Profile here so Eydia can manage your reviews, posts and insights." },
     { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 2 — Sync your profile", body: "Click Sync Profile to pull your live Google data into Eydia." },
     { path: "/gbp", selector: '[data-tour="gbp-locations"]', title: "Step 3 — Choose a location", body: "Open All locations and connect the business location you want to manage, then set it active." },
-    { path: "/gbp", title: "Google setup done! 🎉", body: "Now explore Reviews, Posts & Photos, SEO and AI Studio to grow your presence. You can revisit any step anytime." },
+    { path: "/gbp", title: "Google setup done! 🎉", body: "Your location is connected and synced — explore Reviews, Posts, SEO and AI Studio. AI review replies, auto-posts and AI images need a plan — upgrade anytime to unlock them." },
   ],
   dash_whatsapp: [
     { path: "/dashboard", selector: '[data-tour="dash_whatsapp"]', title: "WhatsApp Marketing", body: "This is your WhatsApp dashboard. Click Next to connect your number." },

@@ -37,6 +37,13 @@ Route::prefix('gbp')->group(function () {
     // toggling it on / running it is paid (below).
     Route::get('/automation', [\App\Modules\Gbp\Controllers\GbpAutomationController::class, 'show']);
 
+    // ── FREE: connect / disconnect a location (slot limit still applies — free
+    // tenants get 1 slot via GbpSlotService), so a new user can connect their
+    // location and sync it before buying. Paid features (reviews, posts, AI,
+    // automation) stay gated below.
+    Route::post('/locations/{uuid}/connect', [GbpController::class, 'connectLocation']);
+    Route::post('/locations/{uuid}/disconnect', [GbpController::class, 'disconnectLocation']);
+
     // ── PAID: every write / AI / publish action needs an ACTIVE plan that
     // includes GBP. 'plan' blocks no-plan tenants (feature:dash_gbp alone does
     // NOT — feature() treats "no plan" as allowed); feature:dash_gbp then
@@ -49,10 +56,7 @@ Route::prefix('gbp')->group(function () {
         // One-click AI optimization of the profile.
         Route::post('/optimize', [GbpController::class, 'optimize']);
 
-        // Location management.
-        // Plan-slot connect / disconnect (limit + permanent-slot enforcement).
-        Route::post('/locations/{uuid}/connect', [GbpController::class, 'connectLocation']);
-        Route::post('/locations/{uuid}/disconnect', [GbpController::class, 'disconnectLocation']);
+        // Location management (connect / disconnect are free, above).
         Route::post('/locations/{uuid}/hidden', [GbpController::class, 'setLocationHidden']);
         Route::post('/locations/{uuid}/only', [GbpController::class, 'keepOnlyLocation']);
         Route::delete('/locations/{uuid}', [GbpController::class, 'destroyLocation']);
