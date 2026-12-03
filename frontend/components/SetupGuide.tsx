@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
-// Product-aware, first-time setup guide. After a customer buys a plan, it walks
-// them step-by-step through setting up each dashboard their plan unlocks
-// (open → connect → select location → sync …), spotlighting the exact button
-// and dimming the rest. It spans pages, remembers progress, and runs once.
+// Product-aware setup guide. It walks a customer step-by-step through setting up
+// each dashboard their plan unlocks (open → connect → sync → choose a location …),
+// spotlighting the exact button and dimming the rest. It keeps guiding — for new
+// AND existing users — until the setup is actually done (a GBP location connected,
+// a WhatsApp number connected), then disappears on its own. "Skip" hides it for
+// the current browser session; it returns next visit until setup is complete.
 
 type Step = { path: string; selector?: string; title: string; body: string };
 
@@ -16,13 +20,11 @@ const SEQ: Record<string, Step[]> = {
     { path: "/gbp", selector: '[data-tour="gbp-connect-btn"]', title: "Step 1 — Connect Google", body: "Click Connect Google to link your Google Business Profile — it's free. We'll continue here once you're back." },
     { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 2 — Sync your profile", body: "Click Sync Profile to pull your live Google locations and reviews into Eydia." },
     { path: "/gbp", selector: '[data-tour="gbp-locations"]', title: "Step 3 — Connect your location", body: "Open All locations, click Connect on the business you want to manage, then set it active." },
-    { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 4 — Sync your location", body: "Sync once more to pull the connected location's reviews, posts and insights." },
-    { path: "/gbp", title: "Google setup done! 🎉", body: "Your profile is connected and synced — explore Reviews, Posts, SEO and AI Studio. AI review replies, auto-posts and AI images need a plan — upgrade anytime to unlock them." },
+    { path: "/gbp", selector: '[data-tour="gbp-sync"]', title: "Step 4 — Sync your location", body: "Sync once more to pull the connected location's reviews, posts and insights. That completes setup!" },
   ],
   dash_whatsapp: [
     { path: "/dashboard", selector: '[data-tour="dash_whatsapp"]', title: "WhatsApp Marketing", body: "This is your WhatsApp dashboard. Click Next to connect your number." },
-    { path: "/whatsapp", selector: '[data-tour="wa-connect"]', title: "Step 1 — Connect WhatsApp", body: "Connect your WhatsApp Business number here to send messages, run campaigns and use the AI chatbot." },
-    { path: "/whatsapp", title: "WhatsApp ready! 🎉", body: "Now open Inbox, Campaigns, Templates and Chatbot to start engaging your customers." },
+    { path: "/whatsapp", selector: '[data-tour="wa-connect"]', title: "Connect WhatsApp", body: "Connect your WhatsApp Business number here to send messages, run campaigns and use the AI chatbot." },
   ],
   dash_leads: [
     { path: "/dashboard", selector: '[data-tour="dash_leads"]', title: "Lead Management", body: "This is your Leads dashboard. Click Next to open it." },
@@ -35,52 +37,84 @@ const PRODUCT_ORDER = ["dash_gbp", "dash_whatsapp", "dash_leads"];
 export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures: string[] | null | undefined; accountKey: string; enabled: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const built = useRef(false);
-  // Per-account keys so every new workspace is guided once (not once per browser).
-  const DONE_KEY = `eydia_setup_done_${accountKey}`;
-  const POS_KEY = `eydia_setup_pos_${accountKey}`;
+  const SKIP_KEY = `eydia_setup_skip_${accountKey}`;
+
+  const products = (planFeatures && planFeatures.length ? planFeatures : ["dash_gbp"]).filter((k) => PRODUCT_ORDER.includes(k));
+  const prodKey = products.join(",");
+  const needGbp = products.includes("dash_gbp");
+  const needWa = products.includes("dash_whatsapp");
+
+  const [gbpConn, setGbpConn] = useState<boolean | null>(null);
+  const [waConn, setWaConn] = useState<boolean | null>(null);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [active, setActive] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const skipped = useRef(false);
 
+  // Real setup state → decides whether the guide still needs to run.
+  const checkState = useCallback(async () => {
+    const token = getToken();
+    if (!token) return;
+    if (needGbp) {
+      try {
+        const o = await api.gbp.overview(token);
+        const used = o.slots_used ?? o.slots_connected ?? (o.locations?.filter((l) => !l.locked).length ?? 0);
+        setGbpConn((used ?? 0) >= 1);
+      } catch { setGbpConn(false); }
+    }
+    if (needWa) {
+      try { const r = await api.whatsapp.numbers(token); setWaConn((r.numbers?.length ?? 0) >= 1); }
+      catch { setWaConn(false); }
+    }
+  }, [needGbp, needWa]);
+
+  // On mount: unless dismissed this session, build the sequence + fetch state.
   useEffect(() => {
-    if (!enabled || built.current) return;
-    let done = true;
-    try { done = localStorage.getItem(DONE_KEY) === "1"; } catch { done = false; }
-    if (done) { built.current = true; return; }
-    const products = planFeatures ? PRODUCT_ORDER.filter((k) => planFeatures.includes(k)) : [];
-    const seq = products.flatMap((k) => SEQ[k] ?? []);
-    if (seq.length === 0) return; // no plan yet → nothing to set up
-    built.current = true;
+    if (!enabled) return;
+    try { if (sessionStorage.getItem(SKIP_KEY) === "1") { skipped.current = true; return; } } catch { /* ignore */ }
+    if (products.length === 0) return;
+    setSteps(products.flatMap((k) => SEQ[k] ?? []));
+    checkState();
+  }, [enabled, prodKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const complete = (!needGbp || gbpConn === true) && (!needWa || waConn === true);
+  const stateReady = (!needGbp || gbpConn !== null) && (!needWa || waConn !== null);
+
+  // Activate once we know the state and setup is still incomplete.
+  useEffect(() => {
+    if (active || skipped.current || !steps || !stateReady) return;
+    if (complete) { setSteps(null); return; } // already set up → nothing to do
+    const seq = steps;
     let start = 0;
-    try { const s = localStorage.getItem(POS_KEY); if (s != null) start = Math.min(parseInt(s, 10) || 0, seq.length - 1); } catch { /* ignore */ }
-    // If the user opened a later page directly (e.g. landed on /gbp), begin at the
-    // first step for that page instead of the dashboard card.
     const here = seq.findIndex((s) => s.path === pathname || pathname.startsWith(s.path + "/"));
-    if (here > start) start = here;
-    setSteps(seq);
+    if (here > 0) start = here;
     setIdx(start);
-    const t = setTimeout(() => setActive(true), 900);
+    const t = setTimeout(() => setActive(true), 700);
     return () => clearTimeout(t);
-  }, [enabled, planFeatures]);
+  }, [steps, stateReady, complete, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const step = steps?.[idx];
-  const onThisPage = !!step && (step.path === pathname || pathname.startsWith(step.path + "/"));
+  // Poll state while active so the guide disappears the moment setup completes.
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(checkState, 4000);
+    return () => clearInterval(t);
+  }, [active, checkState]);
+  useEffect(() => {
+    if (active && complete) { setActive(false); setSteps(null); } // auto-finish on real completion
+  }, [active, complete]);
 
-  // When the user navigates to a page that belongs to a later step (e.g. opens
-  // the GBP dashboard directly, or clicks a dashboard card instead of "Next"),
-  // jump the guide forward to that page's first step so it keeps guiding.
+  // Follow navigation: jump to the current page's step when the user moves there.
   useEffect(() => {
     if (!active || !steps) return;
     const cur = steps[idx];
     if (cur && (cur.path === pathname || pathname.startsWith(cur.path + "/"))) return;
     const ahead = steps.findIndex((s, i) => i > idx && (s.path === pathname || pathname.startsWith(s.path + "/")));
-    if (ahead >= 0) {
-      setIdx(ahead);
-      try { localStorage.setItem(POS_KEY, String(ahead)); } catch { /* ignore */ }
-    }
+    if (ahead >= 0) setIdx(ahead);
   }, [pathname, active, steps, idx]);
+
+  const step = steps?.[idx];
+  const onThisPage = !!step && (step.path === pathname || pathname.startsWith(step.path + "/"));
 
   const measure = useCallback(() => {
     if (!step?.selector) { setRect(null); return; }
@@ -102,12 +136,16 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
     };
   }, [active, onThisPage, measure]);
 
-  function persist(i: number) { try { localStorage.setItem(POS_KEY, String(i)); } catch { /* ignore */ } }
-  function finish() { try { localStorage.setItem(DONE_KEY, "1"); } catch { /* ignore */ } setActive(false); setSteps(null); }
+  function skip() {
+    skipped.current = true;
+    try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* ignore */ }
+    setActive(false);
+    setSteps(null);
+  }
   function go(i: number) {
     if (!steps) return;
-    if (i >= steps.length) { finish(); return; }
-    setIdx(i); persist(i);
+    if (i >= steps.length) { skip(); return; } // reached the end → dismiss for this session
+    setIdx(i);
     if (steps[i].path !== pathname) router.push(steps[i].path);
   }
 
@@ -149,7 +187,7 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
       }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: "#2160ef", letterSpacing: ".04em" }}>SETUP {idx + 1} / {total}</span>
-          <button onClick={finish} style={{ border: "none", background: "transparent", color: "#9aa3b5", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Skip ✕</button>
+          <button onClick={skip} style={{ border: "none", background: "transparent", color: "#9aa3b5", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Skip ✕</button>
         </div>
         <h3 style={{ margin: "0 0 6px", fontSize: 17 }}>{step.title}</h3>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: "#475069" }}>{step.body}</p>
@@ -168,7 +206,7 @@ export function SetupGuide({ planFeatures, accountKey, enabled }: { planFeatures
           </button>
           <button onClick={() => go(idx + 1)}
             style={{ border: "none", background: "linear-gradient(120deg,#2160ef,#6a22f0)", color: "#fff", borderRadius: 10, padding: "9px 20px", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>
-            {idx >= total - 1 ? "Finish" : "Next →"}
+            {idx >= total - 1 ? "Got it" : "Next →"}
           </button>
         </div>
       </div>
