@@ -6,6 +6,7 @@ import { useUser } from "@/lib/user-context";
 import { hasFeature } from "@/components/PlanGate";
 import { api, Company } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { getProduct, clearProduct, type ProductCtx } from "@/lib/product-context";
 
 const ROLE_LABELS: Record<string, string> = {
   "super-admin": "Super Admin", "tenant-owner": "Admin", "agent": "Agent", "manager": "Admin", "user": "Agent",
@@ -67,6 +68,10 @@ export default function DashboardHub() {
   const isAdmin = !!user.is_super_admin;
 
   const [kpi, setKpi] = useState<Kpi>({});
+  // Product scope from the marketing page the user came in through. When set,
+  // only that product's dashboard card is shown (GBP-only or WhatsApp-only).
+  const [productCtx, setProductCtx] = useState<ProductCtx>(null);
+  useEffect(() => { setProductCtx(getProduct()); }, []);
   const [admin, setAdmin] = useState<AdminStats | null>(null);
   const [adminCompanies, setAdminCompanies] = useState<Company[]>([]);
   const [adminPlans, setAdminPlans] = useState<{ id: string; name: string }[]>([]);
@@ -185,9 +190,22 @@ export default function DashboardHub() {
             {statTile("linear-gradient(135deg,#8b5cf6,#a855f7)", "🎯", kpi.leads != null ? String(kpi.leads) : "—", kpi.won != null ? `Leads · ${kpi.won} won` : "Leads")}
           </div>
 
-          <p className="hub-section-label">Your dashboards</p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <p className="hub-section-label" style={{ marginBottom: 0 }}>Your dashboards</p>
+            {productCtx && (
+              <button
+                onClick={() => { clearProduct(); setProductCtx(null); }}
+                style={{ background: "none", border: "none", color: "var(--accent, #5b6bf5)", cursor: "pointer", fontSize: 13, fontWeight: 600, padding: 0 }}
+              >
+                Show all dashboards →
+              </button>
+            )}
+          </div>
           <div className="hub-grid">
-            {CARDS.map((c) => {
+            {(productCtx
+              ? CARDS.filter((c) => c.key === (productCtx === "gbp" ? "dash_gbp" : "dash_whatsapp"))
+              : CARDS
+            ).map((c) => {
               const allowed = hasFeature(user, c.key);
               const metric = c.key === "dash_whatsapp" ? (kpi.numbers != null ? `${kpi.numbers} number${kpi.numbers === 1 ? "" : "s"} connected` : "Loading…")
                 : c.key === "dash_gbp" ? (kpi.reviews != null ? `${kpi.rating ?? 0}★ · ${kpi.reviews} reviews` : "Loading…")

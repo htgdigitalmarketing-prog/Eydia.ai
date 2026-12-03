@@ -9,6 +9,8 @@ import {
   api, ApiError, PlanItem, SubscriptionItem2, InvoiceItem, BillingDetails, CreditsInfo, PricingOffer,
 } from "@/lib/api";
 import { renderInvoiceHtml, printInvoice } from "@/components/invoice";
+import { planMonthly } from "@/lib/landing-data";
+import { getProduct, clearProduct, planMatchesProduct, type ProductCtx } from "@/lib/product-context";
 
 function Countdown({ endsAt }: { endsAt: string }) {
   const [now, setNow] = useState(() => Date.now());
@@ -91,6 +93,16 @@ export default function BillingPage() {
     try { setSelectedPlanId(localStorage.getItem("eydia_selected_plan")); } catch { /* ignore */ }
   }, []);
 
+  // Product scope (GBP-only / WhatsApp-only) when the user entered via a product
+  // page. Only that product's plans are shown; a "show all" link clears it.
+  const [productCtx, setProductCtx] = useState<ProductCtx>(null);
+  useEffect(() => { setProductCtx(getProduct()); }, []);
+  // Filter to the scoped product's plans; never leave the grid empty, so if the
+  // filter matches nothing we fall back to every plan.
+  const scopedPlans = productCtx ? plans.filter((p) => planMatchesProduct(p.features, productCtx)) : plans;
+  const visiblePlans = scopedPlans.length > 0 ? scopedPlans : plans;
+  const isScoped = productCtx != null && scopedPlans.length > 0 && scopedPlans.length < plans.length;
+
   // Deep-link from the website (/billing?plan=<id>&checkout=1&cycle=yearly):
   // open that plan's checkout popup straight away, skipping the plans grid.
   const [autoOpened, setAutoOpened] = useState(false);
@@ -102,11 +114,12 @@ export default function BillingPage() {
     if (!key) return;
     const plan = plans.find((p) => p.id === key || p.name === key);
     if (!plan) return;
+    openBilling(plan);
+    // An explicit ?cycle= in the deep-link wins over openBilling's default.
     const c = u.get("cycle");
     if (c && ["monthly", "quarterly", "half_yearly", "yearly"].includes(c)) {
       setCycle(c as "monthly" | "quarterly" | "half_yearly" | "yearly");
     }
-    openBilling(plan);
     setAutoOpened(true);
   }, [plans, autoOpened]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,6 +144,10 @@ export default function BillingPage() {
   function openBilling(plan: PlanItem) {
     setBillTarget(plan);
     setError(null);
+    // The card advertises the yearly-derived monthly rate, so default checkout
+    // to the annual cycle when the plan has one (keeps the shown price honest).
+    if (planMonthly(plan)) setCycle("yearly");
+    else setCycle("monthly");
     setBillForm({
       name: user.tenant?.company_name ?? user.tenant?.name ?? user.name,
       email: user.email,
@@ -442,17 +459,33 @@ export default function BillingPage() {
           {/* Available plans */}
           <div className="panel">
             <>
-            <h2 style={{ marginTop: 0 }}>Plans</h2>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 0 }}>
+              <h2 style={{ margin: 0 }}>
+                Plans
+                {isScoped && <span className="muted" style={{ fontSize: 13, fontWeight: 500, marginLeft: 8 }}>· {productCtx === "gbp" ? "Google Business Profile" : "WhatsApp"}</span>}
+              </h2>
+              {isScoped && (
+                <button
+                  onClick={() => { clearProduct(); setProductCtx(null); }}
+                  style={{ background: "none", border: "none", color: "var(--accent, #5b6bf5)", cursor: "pointer", fontSize: 13, fontWeight: 600, padding: 0 }}
+                >
+                  Show all plans →
+                </button>
+              )}
+            </div>
             {plans.length === 0 ? (
               <p className="muted">No plans available. Ask an administrator to configure plans.</p>
             ) : (
-              <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 18, marginBottom: 4 }}>
-                {plans.map((p, idx) => {
+              <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 18, marginBottom: 4, marginTop: 14 }}>
+                {visiblePlans.map((p, idx) => {
                   const isCurrent = p.id === currentPlanId;
                   const isSelected = !isCurrent && p.id === selectedPlanId;
                   // Highlight the middle tier as "popular" (only when nothing is current/selected).
-                  const isPopular = !currentPlanId && !selectedPlanId && plans.length >= 3 && idx === Math.floor(plans.length / 2);
+                  const isPopular = !currentPlanId && !selectedPlanId && visiblePlans.length >= 3 && idx === Math.floor(visiblePlans.length / 2);
                   const feats = Object.keys(FEATURE_LABELS).filter((k) => p.features?.[k]);
+                  // Show the yearly-derived monthly rate (same as the website),
+                  // with the annual total + discount underneath.
+                  const pm = planMonthly(p);
                   return (
                     <div key={p.id} className={`plan-card ${isCurrent ? "plan-card-current" : (isSelected || isPopular) ? "plan-card-popular" : ""}`}
                       style={isSelected ? { outline: "2px solid #2160ef", outlineOffset: 2 } : undefined}>
@@ -463,10 +496,20 @@ export default function BillingPage() {
 
                       <h3 style={{ margin: "4px 0 2px", fontSize: 17 }}>{p.name}</h3>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 4, margin: "6px 0 2px" }}>
-                        <span className="plan-card-price" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-.5px" }}>{p.price_display}</span>
-                        <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>/ {p.billing_period === "yearly" ? "yr" : "mo"}</span>
+                        <span className="plan-card-price" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-.5px" }}>
+                          {pm ? `₹${pm.monthly.toLocaleString("en-IN")}` : p.price_display}
+                        </span>
+                        <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>/ mo</span>
                       </div>
-                      <div className="muted" style={{ fontSize: 11.5 }}>incl. GST</div>
+                      {pm ? (
+                        <div style={{ fontSize: 11.5, color: "#16a34a", fontWeight: 700 }}>
+                          billed annually · ₹{pm.annualTotal.toLocaleString("en-IN")}/yr
+                          {pm.discount > 0 && <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 8, padding: "1px 7px", fontSize: 10.5, fontWeight: 800, marginLeft: 6 }}>{pm.discount}% OFF</span>}
+                          <span className="muted" style={{ fontWeight: 500, marginLeft: 6 }}>incl. GST</span>
+                        </div>
+                      ) : (
+                        <div className="muted" style={{ fontSize: 11.5 }}>incl. GST</div>
+                      )}
                       {p.description && <p className="muted" style={{ fontSize: 13, margin: "10px 0 0" }}>{p.description}</p>}
 
                       {/* Features (numeric limits hidden) */}
@@ -482,7 +525,7 @@ export default function BillingPage() {
                         disabled={isCurrent || switching === p.id}
                         onClick={() => openBilling(p)}
                       >
-                        {isCurrent ? "✓ Current plan" : switching === p.id ? "Processing…" : p.price > 0 ? `Buy — ${p.price_display}` : "Choose plan"}
+                        {isCurrent ? "✓ Current plan" : switching === p.id ? "Processing…" : p.price > 0 ? `Buy — ${pm ? `₹${pm.monthly.toLocaleString("en-IN")}/mo` : p.price_display}` : "Choose plan"}
                       </button>
                     </div>
                   );

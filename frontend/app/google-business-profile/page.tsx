@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { api, PublicPlan } from "@/lib/api";
 import { LandingHeader, LandingFooter } from "@/components/landing-kit";
 import { planMonthly } from "@/lib/landing-data";
+import { setProduct } from "@/lib/product-context";
 
 // Dedicated Google Business Profile landing page — Google-only content + only the
 // plans that include the GBP dashboard. Reuses the shared `lph-*` styles.
@@ -70,7 +71,8 @@ export default function GoogleLanding() {
   // Selecting a plan opens its dashboard (GBP). Logged-in goes straight there;
   // logged-out registers first, then lands on the same dashboard. The chosen
   // plan is remembered so it's highlighted when they go to upgrade.
-  const pickPlan = (id: string) => { try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
+  // Entering from the GBP page scopes the app to Google: setProduct("gbp").
+  const pickPlan = (id: string) => { setProduct("gbp"); try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
   const planHref = (id: string) => loggedIn ? "/gbp" : `/register?plan=${id}&dash=${encodeURIComponent("/gbp")}`;
   const sourcePlans = gbpOnly.length > 0 ? gbpOnly : (gbpAny.length > 0 ? gbpAny : (livePlans ?? []));
   const pricingCards = livePlans === null ? null : sourcePlans.map((p, i) => ({
@@ -101,8 +103,8 @@ export default function GoogleLanding() {
               found, trusted and chosen.
             </p>
             <div className="lph-hero-cta">
-              <Link href={cta} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Free</Link>
-              <Link href="/login" className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
+              <Link href={cta} onClick={() => setProduct("gbp")} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Free</Link>
+              <Link href="/login" onClick={() => setProduct("gbp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
             </div>
             <div className="lph-hero-trust">
               <span>⭐ 4.8/5 avg client rating</span>
@@ -232,7 +234,7 @@ export default function GoogleLanding() {
           <div className="lph-cta">
             <h2>Ready to win on Google?</h2>
             <p>Join businesses using Eydia to grow their reviews, rankings and local reputation.</p>
-            <Link href={cta} className="lph-btn lph-btn-white lph-btn-lg">Get Started Free</Link>
+            <Link href={cta} onClick={() => setProduct("gbp")} className="lph-btn lph-btn-white lph-btn-lg">Get Started Free</Link>
           </div>
         </div>
       </section>

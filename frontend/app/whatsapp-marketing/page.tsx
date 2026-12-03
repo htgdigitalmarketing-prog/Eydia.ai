@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { api, PublicPlan } from "@/lib/api";
 import { LandingHeader, LandingFooter } from "@/components/landing-kit";
 import { planMonthly } from "@/lib/landing-data";
+import { setProduct } from "@/lib/product-context";
 
 // Dedicated WhatsApp Marketing landing page — WhatsApp-only content + only the
 // plans that include the WhatsApp dashboard. Reuses the shared `lph-*` styles.
@@ -68,7 +69,8 @@ export default function WhatsAppLanding() {
   // page shows just WhatsApp pricing. Fall back to any WhatsApp plan, then all.
   const waOnly = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp && !p.features?.dash_gbp);
   const waAny = (livePlans ?? []).filter((p) => p.features?.dash_whatsapp);
-  const pickPlan = (id: string) => { try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
+  // Entering from the WhatsApp page scopes the app to WhatsApp.
+  const pickPlan = (id: string) => { setProduct("whatsapp"); try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
   const planHref = (id: string) => loggedIn ? "/whatsapp" : `/register?plan=${id}&dash=${encodeURIComponent("/whatsapp")}`;
   const sourcePlans = waOnly.length > 0 ? waOnly : (waAny.length > 0 ? waAny : (livePlans ?? []));
   const pricingCards = livePlans === null ? null : sourcePlans.map((p, i) => ({
@@ -99,8 +101,8 @@ export default function WhatsAppLanding() {
               enquiry is ever missed.
             </p>
             <div className="lph-hero-cta">
-              <Link href={cta} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Now</Link>
-              <Link href="/login" className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
+              <Link href={cta} onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Now</Link>
+              <Link href="/login" onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
             </div>
             <div className="lph-hero-trust">
               <span>💬 98% message open rate</span>
@@ -230,7 +232,7 @@ export default function WhatsAppLanding() {
           <div className="lph-cta">
             <h2>Ready to grow on WhatsApp?</h2>
             <p>Join businesses using Eydia to turn WhatsApp into their best-performing sales channel.</p>
-            <Link href={cta} className="lph-btn lph-btn-white lph-btn-lg">Get Started Now</Link>
+            <Link href={cta} onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-white lph-btn-lg">Get Started Now</Link>
           </div>
         </div>
       </section>

@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { api, PublicPlan, PublicClient, PublicWorkItem, SiteRatings } from "@/lib/api";
 import { LandingHeader, LandingFooter } from "@/components/landing-kit";
 import { STEPS, PILLARS, FEATURES, MODULES, LP_FEATURE_LABELS, planMonthly } from "@/lib/landing-data";
+import { clearProduct } from "@/lib/product-context";
 
 // ── Brand logos for the "Trusted by" rating cards (full colour) ──────────────
 const AppleLogo = () => (
@@ -63,7 +64,9 @@ export default function Landing() {
   // Real plans only (from the backend). null = still loading → no fake cards.
   // Click a plan → open the dashboard (logged-in), else register first then land
   // on the dashboard. The chosen plan is remembered for later upgrade highlight.
-  const pickPlan = (id: string) => { try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
+  // The combined home page is product-neutral — clear any product scope so the
+  // app shows every dashboard and plan.
+  const pickPlan = (id: string) => { clearProduct(); try { localStorage.setItem("eydia_selected_plan", id); } catch { /* ignore */ } };
   const planHref = (id: string) => loggedIn ? "/dashboard" : `/register?plan=${id}&dash=${encodeURIComponent("/dashboard")}`;
   const pricingCards = livePlans === null ? null : livePlans.map((p, i) => ({
     id: p.id,
@@ -93,8 +96,8 @@ export default function Landing() {
               fast and convert more.
             </p>
             <div className="lph-hero-cta">
-              <Link href={cta} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Now</Link>
-              <Link href="/login" className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
+              <Link href={cta} onClick={clearProduct} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Now</Link>
+              <Link href="/login" onClick={clearProduct} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
             </div>
             <div className="lph-hero-trust">
               <span>⭐ 4.8/5 avg client rating</span>
@@ -381,7 +384,7 @@ export default function Landing() {
           <div className="lph-cta">
             <h2>Ready to grow your local business?</h2>
             <p>Join thousands of businesses & agencies managing their Google, WhatsApp and leads with Eydia.</p>
-            <Link href={cta} className="lph-btn lph-btn-white lph-btn-lg">Get Started Now</Link>
+            <Link href={cta} onClick={clearProduct} className="lph-btn lph-btn-white lph-btn-lg">Get Started Now</Link>
           </div>
         </div>
       </section>
