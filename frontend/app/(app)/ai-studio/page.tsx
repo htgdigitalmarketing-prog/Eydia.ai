@@ -53,28 +53,41 @@ function ImagesTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [postingId, setPostingId] = useState<string | null>(null);
+  // "Post to GBP" opens a small composer (image preview + caption) instead of a
+  // bare prompt — a clearer add-photo interface.
+  const [postModal, setPostModal] = useState<AiMediaItem | null>(null);
+  const [caption, setCaption] = useState("");
 
   const activeLoc = getActiveLocationId() ?? undefined;
 
-  // Post a generated AI image straight to the active Google Business Profile.
-  async function postToGbp(m: AiMediaItem) {
-    const token = getToken();
-    if (!token) return;
+  // Open the post composer for a generated image.
+  function postToGbp(m: AiMediaItem) {
     if (!m.image_data) { setError("This image can't be posted."); return; }
     if (!activeLoc) { setError("Connect a Google Business Profile location first (open Google Reviews / GBP), then try again."); return; }
-    const caption = (window.prompt("Caption for your Google Business Profile post:", m.prompt) ?? "").trim();
-    if (!caption) return;
+    setError(null);
+    setCaption(m.prompt);
+    setPostModal(m);
+  }
+
+  // Publish the composed image + caption to the active Google Business Profile.
+  async function doPost() {
+    const token = getToken();
+    const m = postModal;
+    if (!token || !m || !m.image_data || !activeLoc) return;
+    const text = caption.trim();
+    if (!text) { setError("Add a caption for your post."); return; }
     setPostingId(m.id);
     setError(null);
     setNotice(null);
     try {
-      const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: caption, type: "STANDARD", image_url: m.image_data });
+      const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: text, type: "STANDARD", image_url: m.image_data });
       try {
         await api.gbp.publishPost(token, post.id);
         setNotice("✅ Posted to your Google Business Profile!");
       } catch {
         setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”.");
       }
+      setPostModal(null);
     } catch (err) {
       setError((err as ApiError).message);
     } finally {
@@ -215,6 +228,37 @@ function ImagesTab() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Post composer — image preview + caption, then publish to GBP. */}
+      {postModal && (
+        <div onClick={() => (postingId ? null : setPostModal(null))}
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.5)", zIndex: 5000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "6vh 16px" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--card, #fff)", borderRadius: 16, width: "min(520px,100%)", maxHeight: "88vh", overflowY: "auto", boxShadow: "0 24px 60px rgba(0,0,0,.3)" }}>
+            <div style={{ padding: "15px 18px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>📤 Post to Google Business Profile</div>
+              <button className="btn-mini" disabled={!!postingId} onClick={() => setPostModal(null)}>✕</button>
+            </div>
+            <div style={{ padding: 18 }}>
+              {postModal.image_data && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={postModal.image_data} alt="post" style={{ width: "100%", borderRadius: 12, display: "block", border: "1px solid var(--border)" }} />
+              )}
+              <div className="field" style={{ marginTop: 14 }}>
+                <label>Caption</label>
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} maxLength={1490}
+                  placeholder="Write a caption for your Google post…"
+                  style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, fontFamily: "inherit", resize: "vertical" }} />
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
+                <button className="btn-mini" disabled={!!postingId} onClick={() => setPostModal(null)}>Cancel</button>
+                <button className="btn" style={{ width: "auto", padding: "9px 18px" }} disabled={!!postingId || !caption.trim()} onClick={doPost}>
+                  {postingId ? "Posting…" : "Post to Google"}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

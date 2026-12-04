@@ -309,6 +309,16 @@ class GbpAiService
     }
 
     /**
+     * Public: save a base64 image data URI to the public disk and return a hosted
+     * URL (or null). Used when a data URI (e.g. an AI Studio image) must become a
+     * real URL — Google post images and our DB only accept URLs, not data URIs.
+     */
+    public function hostDataUri(string $dataUri): ?string
+    {
+        return $this->storeDataUri($dataUri);
+    }
+
+    /**
      * Build a branded 1080x1080 marketing graphic with GD: brand-colour gradient,
      * the real logo, business name, the headline and a contact footer — using the
      * exact values from this location's brand kit. Returns a PNG data URI, or null
@@ -330,8 +340,13 @@ class GbpAiService
         try {
             $W = 1080;
             $H = 1080;
-            $pri = $this->hexToRgb($brand['primary_color'] ?? null) ?? [33, 96, 239];
-            $sec = $this->hexToRgb($brand['secondary_color'] ?? null) ?? [107, 138, 253];
+            // Vary the colour scheme per post so different prompts produce clearly
+            // different-looking designs (not the same image twice). The brand kit's
+            // own colours always win when set.
+            $seed = crc32(mb_strtolower(trim($headline . '|' . ($location->name ?? ''))));
+            [$palPri, $palSec] = $this->paletteFor($seed);
+            $pri = $this->hexToRgb($brand['primary_color'] ?? null) ?? $palPri;
+            $sec = $this->hexToRgb($brand['secondary_color'] ?? null) ?? $palSec;
 
             $im = imagecreatetruecolor($W, $H);
             imagealphablending($im, true);
@@ -345,6 +360,9 @@ class GbpAiService
                 $c = imagecolorallocate($im, $r, $g, $b);
                 imagefilledrectangle($im, 0, $y, $W, $y, $c);
             }
+
+            // Soft decorative accent circles in the border frame (varied by seed).
+            $this->decorate($im, $W, $H, $sec, $seed);
 
             // White content card.
             $white = imagecolorallocate($im, 255, 255, 255);
@@ -424,6 +442,44 @@ class GbpAiService
             Log::warning('branded image compose failed: ' . $e->getMessage());
 
             return null;
+        }
+    }
+
+    /**
+     * A professional 2-colour gradient palette chosen deterministically from a
+     * seed, so different posts look different while a post stays stable on re-gen.
+     *
+     * @return array{0: array{0:int,1:int,2:int}, 1: array{0:int,1:int,2:int}}
+     */
+    private function paletteFor(int $seed): array
+    {
+        $palettes = [
+            [[33, 96, 239], [107, 138, 253]],   // indigo → periwinkle
+            [[13, 148, 136], [34, 197, 94]],    // teal → green
+            [[124, 58, 237], [217, 70, 239]],   // violet → magenta
+            [[234, 88, 12], [239, 68, 68]],     // orange → red
+            [[30, 64, 175], [6, 182, 212]],     // blue → cyan
+            [[219, 39, 119], [251, 113, 133]],  // rose → pink
+            [[5, 150, 105], [132, 204, 22]],    // emerald → lime
+            [[2, 132, 199], [99, 102, 241]],    // sky → indigo
+        ];
+
+        return $palettes[abs($seed) % count($palettes)];
+    }
+
+    /** Soft decorative accent circles (varied by seed) for visual interest. */
+    private function decorate($im, int $W, int $H, array $accent, int $seed): void
+    {
+        $tint = imagecolorallocatealpha($im, min(255, $accent[0] + 45), min(255, $accent[1] + 45), min(255, $accent[2] + 45), 96);
+        $soft = imagecolorallocatealpha($im, 255, 255, 255, 112);
+        $layouts = [
+            [[-20, -20, 300, $soft], [$W + 30, $H + 10, 320, $tint]],
+            [[$W + 20, -30, 300, $soft], [-30, $H + 20, 300, $tint]],
+            [[$W / 2, -60, 260, $soft], [$W + 40, $H / 2, 300, $tint]],
+            [[-30, $H / 2, 280, $tint], [$W + 20, -20, 300, $soft]],
+        ];
+        foreach ($layouts[abs($seed) % count($layouts)] as $s) {
+            imagefilledellipse($im, (int) $s[0], (int) $s[1], (int) $s[2], (int) $s[2], $s[3]);
         }
     }
 

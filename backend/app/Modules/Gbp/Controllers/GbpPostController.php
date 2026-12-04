@@ -250,7 +250,9 @@ class GbpPostController extends Controller
             'location' => ['required', 'string'],
             'summary' => ['required', 'string', 'max:1500'],
             'type' => ['nullable', 'in:STANDARD,EVENT,OFFER,ALERT'],
-            'image_url' => ['nullable', 'url', 'max:1024'],
+            // Accept a normal http(s) URL OR a base64 image data URI (e.g. an image
+            // generated in AI Studio) — a data URI is hosted to a real URL below.
+            'image_url' => ['nullable', 'string', 'max:3000000'],
             'cta_type' => ['nullable', 'in:NONE,LEARN_MORE,CALL,ORDER,BOOK,SIGN_UP,SHOP'],
             'cta_url' => ['nullable', 'url', 'max:1024'],
             'schedule_at' => ['nullable', 'date'],
@@ -264,12 +266,16 @@ class GbpPostController extends Controller
         $type = $data['type'] ?? 'STANDARD';
         $location = GbpLocation::where('uuid', $data['location'])->firstOrFail();
 
+        // Normalise the image: a data: URI is saved to disk and replaced with its
+        // hosted URL; a plain URL must be a valid http(s) link ≤1024 chars.
+        $imageUrl = $this->normalizeImageUrl($data['image_url'] ?? null);
+
         $post = GbpPost::create([
             'tenant_id' => $request->user()->tenant_id,
             'gbp_location_id' => $location->id,
             'type' => $type,
             'summary' => $data['summary'],
-            'image_url' => $data['image_url'] ?? null,
+            'image_url' => $imageUrl,
             'cta_type' => ($data['cta_type'] ?? 'NONE') === 'NONE' ? null : $data['cta_type'],
             'cta_url' => $data['cta_url'] ?? null,
             'status' => $this->statusFor($data['schedule_at'] ?? null),
@@ -278,6 +284,36 @@ class GbpPostController extends Controller
         ]);
 
         return $this->ok(['post' => $this->arr($post->load('location'))], 201);
+    }
+
+    /**
+     * Normalise a post image: an http(s) URL (≤1024) passes through; a base64
+     * data: URI (e.g. from AI Studio) is saved to the public disk and replaced
+     * with its hosted URL; anything else is rejected with a clear message.
+     */
+    private function normalizeImageUrl(?string $imageUrl): ?string
+    {
+        $imageUrl = trim((string) $imageUrl);
+        if ($imageUrl === '') {
+            return null;
+        }
+        if (str_starts_with($imageUrl, 'data:')) {
+            $hosted = app(\App\Modules\Gbp\Services\GbpAiService::class)->hostDataUri($imageUrl);
+            if (! $hosted) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'image_url' => ['The image could not be saved. Please try again.'],
+                ]);
+            }
+
+            return $hosted;
+        }
+        if (! filter_var($imageUrl, FILTER_VALIDATE_URL) || mb_strlen($imageUrl) > 1024) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image_url' => ['Enter a valid image URL (or upload a file).'],
+            ]);
+        }
+
+        return $imageUrl;
     }
 
     /** SCHEDULED when a future publish time is given, otherwise a DRAFT. */
@@ -311,12 +347,15 @@ class GbpPostController extends Controller
         $data = $request->validate([
             'summary' => ['sometimes', 'string', 'max:1500'],
             'type' => ['sometimes', 'in:STANDARD,EVENT,OFFER,ALERT'],
-            'image_url' => ['nullable', 'url', 'max:1024'],
+            'image_url' => ['nullable', 'string', 'max:3000000'],
             'cta_type' => ['nullable', 'in:NONE,LEARN_MORE,CALL,ORDER,BOOK,SIGN_UP,SHOP'],
             'cta_url' => ['nullable', 'url', 'max:1024'],
         ]);
         if (array_key_exists('cta_type', $data)) {
             $data['cta_type'] = $data['cta_type'] === 'NONE' ? null : $data['cta_type'];
+        }
+        if (array_key_exists('image_url', $data)) {
+            $data['image_url'] = $this->normalizeImageUrl($data['image_url']);
         }
         $post->update($data);
 
