@@ -117,6 +117,8 @@ function ImagesTab() {
       pickRef(null);
       setNotice(res.source === "fallback"
         ? `Showed a placeholder (no credits charged). ${res.reason ?? "AI image generation needs a Gemini or OpenAI key — Claude/Anthropic can't make images. Add one in Settings → AI Provider."}`
+        : res.source === "branded"
+        ? `Made a professional branded graphic for your business.${res.credits != null ? ` ${res.credits} credits left.` : ""} For AI photo-style images, add working Gemini or OpenAI credits in Settings → AI Provider.`
         : `Image generated.${res.credits != null ? ` ${res.credits} credits left.` : ""}`);
     } catch (err) {
       setError((err as ApiError).message);
@@ -199,7 +201,7 @@ function ImagesTab() {
               )}
               <p className="muted" style={{ fontSize: 12, margin: "8px 0 0", maxHeight: 48, overflow: "hidden" }}>{m.prompt}</p>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-                <span className="muted" style={{ fontSize: 11 }}>{m.source === "fallback" ? "placeholder" : "AI"}</span>
+                <span className="muted" style={{ fontSize: 11 }}>{m.source === "fallback" ? "placeholder" : m.source === "branded" ? "branded" : "AI"}</span>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {m.image_data && m.source !== "fallback" && (
                     <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AiMedia;
 use App\Modules\Billing\Services\CreditService;
 use App\Modules\Chatbot\Services\AiReplyService;
+use App\Modules\Gbp\Services\GbpAiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,7 @@ class AiMediaController extends Controller
     public function __construct(
         private readonly AiReplyService $ai,
         private readonly CreditService $credits,
+        private readonly GbpAiService $gbpAi,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -80,6 +82,23 @@ class AiMediaController extends Controller
         $image = $this->ai->generateImage($enriched, $refBytes, $refMime);
         $source = $image ? 'ai' : 'fallback';
         $reason = $image ? null : $this->ai->getLastError();
+
+        // When the paid AI image models are unavailable (no key, depleted credits,
+        // unverified account…), still deliver a REAL, professional branded graphic
+        // composed locally (no API cost) — business name + the prompt as headline +
+        // brand colours — instead of a blank placeholder.
+        if (! $image && $location) {
+            $brand = $this->brandFor($location);
+            $composed = $this->gbpAi->composeMarketingDataUri($location, $this->headline($data['prompt']), $brand);
+            if ($composed) {
+                $image = $composed;
+                $source = 'branded';
+                $reason = $reason
+                    ? 'Made a branded graphic for your business instead. (AI photo models unavailable — ' . $reason . ')'
+                    : null;
+            }
+        }
+
         if (! $image) {
             $image = $this->placeholder($data['prompt']);
         }
@@ -94,8 +113,9 @@ class AiMediaController extends Controller
             'source' => $source,
         ]);
 
-        // Only charge when the model actually produced an image.
-        if ($source === 'ai' && $tenantId) {
+        // Charge once a REAL image was produced (AI photo or locally-composed
+        // branded graphic) — never for the blank placeholder.
+        if (($source === 'ai' || $source === 'branded') && $tenantId) {
             $this->credits->deduct($tenantId, $request->user()->id, 'ai_media_generate', 'AI image generation');
         }
 
@@ -125,6 +145,30 @@ class AiMediaController extends Controller
             'source' => $m->source,
             'created_at' => $m->created_at?->toIso8601String(),
         ];
+    }
+
+    /** The active location's brand kit (per-location, else tenant default). */
+    private function brandFor(\App\Models\GbpLocation $location): array
+    {
+        $tenantId = $location->tenant_id;
+        $brand = (array) (\App\Models\GbpAutomation::forLocation($tenantId, $location->id)->meta['brand'] ?? []);
+        if ($brand === []) {
+            $brand = (array) (\App\Models\GbpAutomation::forTenant($tenantId)->meta['brand'] ?? []);
+        }
+
+        return $brand;
+    }
+
+    /** Short headline for the composed graphic — the prompt's first line, capped. */
+    private function headline(string $prompt): string
+    {
+        $parts = preg_split('/[\r\n]+/', trim($prompt)) ?: [];
+        $line = trim($parts[0] ?? '');
+        if ($line === '') {
+            $line = trim($prompt);
+        }
+
+        return mb_strimwidth($line, 0, 80, '…');
     }
 
     /**

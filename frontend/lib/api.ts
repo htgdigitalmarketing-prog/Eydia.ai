@@ -1194,7 +1194,7 @@ export type GbpReviewItem = {
 };
 
 export type GbpOptimizeResult = {
-  source: "ai" | "fallback";
+  source: "ai" | "branded" | "fallback";
   summary: string;
   actions: GbpHealthAction[];
   health: GbpHealth;
@@ -1207,7 +1207,7 @@ export type AiMediaItem = {
   prompt: string;
   image_data: string | null;
   model: string | null;
-  source: "ai" | "fallback";
+  source: "ai" | "branded" | "fallback";
   created_at: string | null;
 };
 

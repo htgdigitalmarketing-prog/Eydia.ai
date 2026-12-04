@@ -296,6 +296,19 @@ class GbpAiService
     }
 
     /**
+     * Public: a locally-composed (no AI, no API cost) branded marketing graphic
+     * as a PNG data URI, using this location's name/brand and the given headline.
+     * Returns null only when GD/FreeType/fonts are unavailable. Used as a real
+     * fallback for AI Studio when the paid image models can't run.
+     *
+     * @param  array<string,mixed>  $brand
+     */
+    public function composeMarketingDataUri(GbpLocation $location, string $headline, array $brand = []): ?string
+    {
+        return $this->composeBrandedImage($location, $headline, $brand);
+    }
+
+    /**
      * Build a branded 1080x1080 marketing graphic with GD: brand-colour gradient,
      * the real logo, business name, the headline and a contact footer — using the
      * exact values from this location's brand kit. Returns a PNG data URI, or null
