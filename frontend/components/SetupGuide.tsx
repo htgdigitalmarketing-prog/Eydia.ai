@@ -31,6 +31,7 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
   const [availLocs, setAvailLocs] = useState<number | null>(null);
   const [lastSynced, setLastSynced] = useState<string | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [dismissedIdx, setDismissedIdx] = useState<number | null>(null);
   const syncBaseline = useRef<string | null | undefined>(undefined);
 
   const check = useCallback(async () => {
@@ -106,56 +107,38 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
     };
   }, [active, measure]);
 
-  // IMPORTANT: only render the overlay when the target button is actually found.
-  // Never a full-screen blocker — so the dashboard always opens and stays usable.
-  if (!active || !step || !rect || rect.width === 0) return null;
+  // Clean, non-blocking guidance: NO full-screen blur or dim. A soft pulsing ring
+  // marks the button to tap (only while it's on screen) and a compact card docked
+  // at the bottom explains the current step. The dashboard stays fully visible and
+  // usable, and it reads well on mobile. A small ✕ hides the hint for the current
+  // step; it reappears automatically when the next step begins.
+  if (!active || !step || dismissedIdx === idx) return null;
 
-  const pad = 8;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const spot = { top: rect.top - pad, left: rect.left - pad, w: rect.width + pad * 2, h: rect.height + pad * 2 };
-
-  const cardW = Math.min(360, vw - 24);
-  const below = spot.top + spot.h + 14;
-  const placeBelow = below + 150 < vh;
-  const cardTop = placeBelow ? below : Math.max(12, spot.top - 162);
-  const cardLeft = Math.min(Math.max(12, spot.left), vw - cardW - 12);
+  const onScreen = rect != null && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 4000, pointerEvents: "none" }}>
-      {/* Blur + tint everything AROUND the highlighted button (4 strips). */}
-      {([
-        { top: 0, left: 0, right: 0, height: Math.max(0, spot.top) },
-        { top: spot.top + spot.h, left: 0, right: 0, bottom: 0 },
-        { top: spot.top, left: 0, width: Math.max(0, spot.left), height: spot.h },
-        { top: spot.top, left: spot.left + spot.w, right: 0, height: spot.h },
-      ] as React.CSSProperties[]).map((s, i) => (
-        <div key={i} style={{
-          position: "fixed", ...s, pointerEvents: "auto",
-          background: "rgba(15,23,42,.30)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)",
+    <>
+      {onScreen && (
+        <div className="setup-ring" style={{
+          top: rect!.top - 6, left: rect!.left - 6, width: rect!.width + 12, height: rect!.height + 12,
         }} />
-      ))}
-      {/* Highlight ring (the button inside stays sharp + clickable). */}
-      <div style={{
-        position: "fixed", top: spot.top, left: spot.left, width: spot.w, height: spot.h,
-        borderRadius: 12, outline: "3px solid #2160ef", outlineOffset: 2,
-        boxShadow: "0 0 0 4px rgba(33,96,239,.25)", transition: "all .2s ease", pointerEvents: "none",
-      }} />
-      {/* Instruction card — no buttons; advances on its own. */}
-      <div style={{
-        position: "fixed", top: cardTop, left: cardLeft, width: cardW, pointerEvents: "auto",
-        background: "#fff", color: "#0f1b2d", borderRadius: 16, padding: "16px 18px",
-        boxShadow: "0 24px 60px rgba(0,0,0,.35)", border: "1px solid #e6e9f2",
-      }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: "#2160ef", letterSpacing: ".04em", marginBottom: 4 }}>GOOGLE SETUP</div>
-        <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>{step.title}</h3>
-        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: "#475069" }}>{step.body}</p>
-        <div style={{ display: "flex", gap: 5, marginTop: 12 }}>
+      )}
+      <div className="setup-hint">
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#2160ef", letterSpacing: ".04em", marginBottom: 3 }}>GOOGLE SETUP</div>
+            <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>{step.title}</h3>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: "#475069" }}>{step.body}</p>
+          </div>
+          <button type="button" onClick={() => setDismissedIdx(idx)} aria-label="Hide hint"
+            style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: "#94a0b8", lineHeight: 1, padding: 2, flex: "0 0 auto" }}>✕</button>
+        </div>
+        <div style={{ display: "flex", gap: 5, marginTop: 11 }}>
           {STEPS.map((_, k) => (
             <span key={k} style={{ height: 5, flex: 1, borderRadius: 4, background: k < idx ? "#16a34a" : k === idx ? "#2160ef" : "#e6e9f2" }} />
           ))}
         </div>
       </div>
-    </div>
+    </>
   );
 }

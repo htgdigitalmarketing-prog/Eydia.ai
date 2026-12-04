@@ -42,7 +42,7 @@ export function DialogHost() {
   return (
     <>
       {/* Toasts */}
-      <div style={{ position: "fixed", top: 16, right: 16, zIndex: 4000, display: "flex", flexDirection: "column", gap: 10, maxWidth: "min(92vw, 380px)" }}>
+      <div style={{ position: "fixed", top: 16, right: 16, zIndex: 6000, display: "flex", flexDirection: "column", gap: 10, maxWidth: "min(92vw, 380px)" }}>
         {toasts.map((t) => {
           const s = TOAST_STYLE[t.type];
           return (
@@ -62,7 +62,7 @@ export function DialogHost() {
       {/* Confirm modal */}
       {confirm && (
         <div onClick={() => answer(false)}
-          style={{ position: "fixed", inset: 0, zIndex: 4100, background: "rgba(15,20,40,.45)", backdropFilter: "blur(2px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "eydiaFade .15s ease" }}>
+          style={{ position: "fixed", inset: 0, zIndex: 6100, background: "rgba(15,20,40,.45)", backdropFilter: "blur(2px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, animation: "eydiaFade .15s ease" }}>
           <div onClick={(e) => e.stopPropagation()}
             style={{ background: "var(--card, #fff)", borderRadius: 18, maxWidth: 420, width: "100%", padding: "26px 24px", boxShadow: "0 24px 70px rgba(0,0,0,.3)", animation: "eydiaPop .18s cubic-bezier(.2,.9,.3,1.2)" }}>
             <div style={{ fontSize: 34, marginBottom: 6 }}>{confirm.danger ? "🗑️" : "❓"}</div>
