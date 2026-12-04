@@ -987,7 +987,6 @@ a:hover { text-decoration: underline; }
 
 /* Small phones */
 @media (max-width: 480px) {
-  .stat-cards { grid-template-columns: 1fr; }
   .convo-item { padding: 10px 12px; gap: 10px; }
   .convo-avatar { width: 38px; height: 38px; font-size: 14px; }
   .hero h1 { font-size: 16px; }
@@ -1002,20 +1001,49 @@ a:hover { text-decoration: underline; }
   .bubble-media img, .bubble-media video { max-width: 100%; }
 }
 
-/* ---- Phones: collapse inline-styled multi-column layouts to one column ----
+/* ---- Phones: tidy up inline-styled multi-column layouts ----
    Many dashboard pages set grid-template-columns inline (via React style={{…}}),
-   which media-query class rules can't reach — this attribute match + !important
-   does, so every such grid stacks neatly on a phone. Scoped to the app shell so
-   the marketing pages keep their own responsive rules. */
-@media (max-width: 640px) {
+   which media-query class rules can't reach — these attribute matches + !important
+   do. Scoped to the app shell so the marketing pages keep their own rules.
+
+   Two behaviours, by intent:
+   1. Genuine CONTENT splits (e.g. "2fr 1fr", "1fr 1fr", "minmax(200px,1fr) …")
+      collapse to a single column — side-by-side panels don't fit a phone.
+   2. KPI / stat ROWS use repeat(auto-fill|auto-fit, minmax(…)) and must stay
+      2-up: a single tall column of stat cards is the #1 thing that makes the
+      mobile dashboards look broken. The auto-fill/fit rule is declared AFTER the
+      generic one so it wins (equal specificity → later rule applies). */
+@media (max-width: 760px) {
   .main-content [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
-  .stat-cards { grid-template-columns: 1fr !important; }
+  .main-content [style*="auto-fill"],
+  .main-content [style*="auto-fit"],
+  .stat-cards, .hub-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+}
+@media (max-width: 640px) {
   .main-content { padding: 14px 12px; }
   /* Headings scale down a touch (scoped to the app shell). */
   .main-content h1 { font-size: 20px; }
   .panel h2 { font-size: 15px; }
   /* Any fixed-min flex row wraps rather than forcing a horizontal scroll. */
   .btn, .btn-mini { white-space: normal; }
+  /* Compact stat cards so two fit per row without the value touching the edge. */
+  .stat-card { padding: 12px 12px; gap: 8px; }
+  .stat-card > div:last-child { min-width: 0; }
+  .stat-card .ic { width: 34px; height: 34px; font-size: 17px; }
+  /* Fluid value size keeps normal numbers on one line; long currency wraps. */
+  .stat-card .sc-value { font-size: clamp(15px, 4.4vw, 18px); overflow-wrap: anywhere; }
+  .stat-card .sc-label { font-size: 11.5px; }
+}
+/* Only the tiniest phones (≤330px, e.g. iPhone SE 1) drop KPI tiles to one
+   column; every normal phone (360–430px) keeps them 2-up. Content splits are
+   already single-column from the rule above. */
+@media (max-width: 330px) {
+  .main-content [style*="auto-fill"],
+  .main-content [style*="auto-fit"],
+  .stat-cards, .hub-stats { grid-template-columns: 1fr !important; }
 }
 
 
