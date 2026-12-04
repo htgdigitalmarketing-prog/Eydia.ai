@@ -104,7 +104,7 @@ export default function GoogleLanding() {
             </p>
             <div className="lph-hero-cta">
               <Link href={cta} onClick={() => setProduct("gbp")} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Free</Link>
-              <Link href="/login" onClick={() => setProduct("gbp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
+              <Link href="/login?product=gbp" onClick={() => setProduct("gbp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
             </div>
             <div className="lph-hero-trust">
               <span>⭐ 4.8/5 avg client rating</span>

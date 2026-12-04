@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { saveToken } from "@/lib/auth";
+import { setProduct } from "@/lib/product-context";
 
 /**
  * Sign-up by mobile number + WhatsApp OTP only. The workspace is created on
@@ -48,6 +49,14 @@ export default function RegisterPage() {
       const plan = u.get("plan");
       if (plan) { try { localStorage.setItem("eydia_selected_plan", plan); } catch { /* ignore */ } }
       const dash = u.get("dash");
+      // Scope the app to the product the user entered through, so only that
+      // dashboard is shown. Prefer an explicit ?product=, else derive it from
+      // the destination dashboard — this works even if the landing-page click
+      // never set it (direct/shared links, OAuth, hydration races).
+      const product = u.get("product");
+      if (product === "gbp" || product === "whatsapp") setProduct(product);
+      else if (dash?.startsWith("/gbp")) setProduct("gbp");
+      else if (dash?.startsWith("/whatsapp")) setProduct("whatsapp");
       router.push(dash && dash.startsWith("/") ? dash : "/dashboard");
     } catch (err) {
       setError((err as ApiError).message ?? "That code is invalid or expired.");

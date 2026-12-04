@@ -97,7 +97,7 @@ function GbpDashboard() {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--border)", marginBottom: 16, flexWrap: "wrap" }}>
+      <div className="gbp-tabs" style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--border)", marginBottom: 16, flexWrap: "wrap" }}>
         {TABS.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)}
             style={{ border: "none", background: "none", padding: "10px 14px", cursor: "pointer", fontSize: 14, fontWeight: 600,
@@ -450,7 +450,7 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
   ];
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div className="gbp-dash" style={{ display: "grid", gap: 16 }}>
       {/* Hero */}
       <div className="gbp-hero">
         <div>

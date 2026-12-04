@@ -1202,6 +1202,53 @@ a:hover { text-decoration: underline; }
 }
 
 /* ========================================================================
+   GBP dashboard — compact, clean phone layout (laptop/tablet untouched).
+   Scoped to .gbp-dash / .gbp-* so no other dashboard is affected.
+   ===================================================================== */
+@media (max-width: 640px) {
+  /* Tighter vertical rhythm between sections. */
+  .gbp-dash { gap: 12px !important; }
+
+  /* Tabs scroll horizontally in one neat row instead of wrapping messily. */
+  .gbp-tabs {
+    flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; gap: 2px !important;
+  }
+  .gbp-tabs::-webkit-scrollbar { display: none; }
+  .gbp-tabs button { padding: 9px 11px !important; font-size: 13px !important; white-space: nowrap; flex: 0 0 auto; }
+
+  /* Hero */
+  .gbp-hero { padding: 14px 15px !important; border-radius: 14px; }
+  .gbp-hero-title { font-size: 17px !important; }
+  .gbp-hero-sub { font-size: 11px !important; line-height: 1.4; }
+  .gbp-hero-btn { padding: 8px 13px !important; font-size: 12.5px !important; }
+
+  /* Health cockpit: compact sub-tiles (donut kept at its native size). */
+  .gbp-cockpit { padding: 14px !important; gap: 14px !important; }
+  .gbp-sub-grid { gap: 8px !important; }
+  .gbp-sub-tile { padding: 10px 11px !important; }
+
+  /* Module + KPI cards: compact. */
+  .gbp-modules { gap: 8px !important; }
+  .gbp-module-card { padding: 11px !important; }
+  .gbp-kpis { gap: 10px !important; }
+
+  /* "What to do next" rows. */
+  .gbp-dn-row { padding: 10px 11px !important; gap: 10px !important; }
+  .gbp-dn-rank { width: 22px; height: 22px; }
+
+  /* Location / quick-link cards. */
+  .gbp-acct { padding: 12px !important; }
+  .gbp-quick { padding: 13px !important; gap: 11px !important; }
+
+  /* Panels inside the GBP dash: tighter padding + smaller headings. */
+  .gbp-dash .panel { padding: 13px !important; }
+  .gbp-dash .panel h2 { font-size: 14px !important; }
+  /* Charts never force the card wider than the screen. */
+  .gbp-dash .panel svg { max-width: 100%; }
+}
+
+/* ========================================================================
    Marketing homepage (ReviewFlow-style layout, Eydia blue→purple branding)
    Prefix: .lph-  — self-contained; does not touch the shared .lp-* classes.
    ======================================================================== */

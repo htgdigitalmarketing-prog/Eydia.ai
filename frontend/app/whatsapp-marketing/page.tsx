@@ -102,7 +102,7 @@ export default function WhatsAppLanding() {
             </p>
             <div className="lph-hero-cta">
               <Link href={cta} onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-grad lph-btn-lg">Get Started Now</Link>
-              <Link href="/login" onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
+              <Link href="/login?product=whatsapp" onClick={() => setProduct("whatsapp")} className="lph-btn lph-btn-outline lph-btn-lg">Sign In</Link>
             </div>
             <div className="lph-hero-trust">
               <span>💬 98% message open rate</span>

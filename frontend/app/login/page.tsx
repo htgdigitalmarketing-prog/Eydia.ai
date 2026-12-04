@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { saveToken } from "@/lib/auth";
+import { setProduct, getProduct } from "@/lib/product-context";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
+
+// After sign-in, open the dashboard the user entered through (so only that
+// product is shown), falling back to the full hub.
+function authDest(): string {
+  const p = getProduct();
+  return p === "gbp" ? "/gbp" : p === "whatsapp" ? "/whatsapp" : "/dashboard";
+}
 const GOOGLE_ERRORS: Record<string, string> = {
   not_configured: "Google sign-in isn't configured yet. Ask the admin to add the Google client credentials.",
   cancelled: "Google sign-in was cancelled.",
@@ -34,8 +42,12 @@ export default function LoginPage() {
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
-    const err = new URLSearchParams(window.location.search).get("google_error");
+    const q = new URLSearchParams(window.location.search);
+    const err = q.get("google_error");
     if (err) setError(GOOGLE_ERRORS[err] ?? "Google sign-in failed. Please try again.");
+    // Remember which product the user came in through (for scoped dashboards).
+    const p = q.get("product");
+    if (p === "gbp" || p === "whatsapp") setProduct(p);
   }, []);
 
   useEffect(() => {
@@ -55,7 +67,7 @@ export default function LoginPage() {
     try {
       const data = await api.login({ email, password });
       saveToken(data.token);
-      router.push("/dashboard");
+      router.push(authDest());
     } catch (err) {
       setError((err as ApiError).message ?? "Login failed");
     } finally {
@@ -88,7 +100,7 @@ export default function LoginPage() {
     try {
       const data = await api.verifyOtp({ phone: `91${phone}`, code: otp });
       saveToken(data.token);
-      router.push("/dashboard");
+      router.push(authDest());
     } catch (err) {
       setError((err as ApiError).message ?? "Invalid code.");
     } finally {
