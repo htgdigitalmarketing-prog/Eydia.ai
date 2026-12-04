@@ -159,16 +159,32 @@ class AiMediaController extends Controller
         return $brand;
     }
 
-    /** Short headline for the composed graphic — the prompt's first line, capped. */
+    /**
+     * A short, clean headline for the composed graphic — strips instruction cruft
+     * ("Create a…", sizes, style directives) so the poster doesn't show the user's
+     * raw prompt text.
+     */
     private function headline(string $prompt): string
     {
-        $parts = preg_split('/[\r\n]+/', trim($prompt)) ?: [];
-        $line = trim($parts[0] ?? '');
-        if ($line === '') {
-            $line = trim($prompt);
+        $t = trim(preg_split('/[\r\n]+/', trim($prompt))[0] ?? '');
+        if ($t === '') {
+            $t = trim($prompt);
         }
+        // Drop a leading instruction verb/clause.
+        $t = (string) preg_replace('/^(please\s+)?(create|design|make|generate|draw|produce|build|craft)\s+(me\s+)?(a|an|the)?\s*/i', '', $t);
+        // Drop size/format noise like "1080x1080", "1:1", "square".
+        $t = (string) preg_replace('/\b\d{3,4}\s*[x×]\s*\d{3,4}\b/i', '', $t);
+        $t = (string) preg_replace('/\b1\s*:\s*1\b/i', '', $t);
+        // Cut at the first style directive / second sentence.
+        $t = (string) (preg_split('/\.\s|,?\s*(use|with|featuring|including|in\s+warm|in\s+a)\b/i', $t)[0] ?? $t);
+        $t = trim($t, " ,.-–—");
+        if ($t === '') {
+            $t = trim($prompt);
+        }
+        // Capitalise the first letter for a cleaner look.
+        $t = mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
 
-        return mb_strimwidth($line, 0, 80, '…');
+        return mb_strimwidth($t, 0, 80, '…');
     }
 
     /**

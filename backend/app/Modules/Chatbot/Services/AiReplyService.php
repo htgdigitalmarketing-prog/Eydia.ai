@@ -287,10 +287,20 @@ class AiReplyService
             : ['ok' => false, 'message' => $this->getLastError() ?: 'No response — check the API key and model name.'];
     }
 
-    /** Is image generation available (Gemini or OpenAI key present)? */
+    /**
+     * Is image generation available? Always true: besides Gemini/OpenAI (paid,
+     * keyed) we have a free, no-key fallback engine, so AI Studio can always
+     * produce a real image.
+     */
     public function canGenerateImages(): bool
     {
-        return (bool) ($this->keyFor('gemini') || $this->keyFor('openai'));
+        return true;
+    }
+
+    /** Free, no-key image engine enabled? (Default on; set to false to disable.) */
+    private function freeImagesEnabled(): bool
+    {
+        return (bool) config('services.free_images.enabled', true);
     }
 
     /**
@@ -303,11 +313,6 @@ class AiReplyService
     {
         $this->lastError = null;
         $active = $this->settings()->activeProvider();
-        if (! $this->canGenerateImages()) {
-            $this->lastError = 'Image generation needs a Gemini or OpenAI key (Anthropic/Claude cannot make images). Add one in Settings → AI Provider.';
-
-            return null;
-        }
 
         // Try the ACTIVE provider first (the one the admin chose), then fall back
         // to the other image-capable provider — so an image is produced whenever
@@ -346,12 +351,64 @@ class AiReplyService
             }
         }
 
+        // Free, no-key fallback that still produces a REAL AI image — so AI Studio
+        // works even when the paid providers are down (no key, depleted credits,
+        // unverified account). Image-to-image (a reference photo) still needs
+        // Gemini, so only use this for pure text prompts.
+        if ($refBytes === null && $this->freeImagesEnabled()) {
+            $img = $this->callFreeImage($prompt);
+            if ($img) {
+                return $img;
+            }
+            if ($this->lastError) {
+                $errors[] = $this->lastError;
+            }
+        }
+
         // Nothing worked — surface every provider's reason, not just the last one.
         if ($errors) {
             $this->lastError = implode(' · ', array_values(array_unique($errors)));
         }
 
         return null;
+    }
+
+    /**
+     * Free, keyless text-to-image via Pollinations. Returns a `data:` URI or null.
+     * A random seed is used so repeated prompts don't return the same picture.
+     */
+    private function callFreeImage(string $prompt): ?string
+    {
+        $prompt = trim($prompt);
+        if ($prompt === '') {
+            return null;
+        }
+        try {
+            $url = 'https://image.pollinations.ai/prompt/' . rawurlencode(mb_substr($prompt, 0, 1500))
+                . '?width=1024&height=1024&nologo=true&model=flux&seed=' . random_int(1, 999999);
+            $res = Http::timeout(90)->withHeaders(['Accept' => 'image/*'])->get($url);
+        } catch (\Throwable $e) {
+            $this->lastError = 'Free image service error: ' . $e->getMessage();
+            Log::warning('free image generation failed: ' . $e->getMessage());
+
+            return null;
+        }
+
+        if ($res->failed()) {
+            $this->lastError = 'Free image service: HTTP ' . $res->status();
+
+            return null;
+        }
+
+        $bytes = $res->body();
+        $mime = trim(explode(';', (string) ($res->header('Content-Type') ?: 'image/jpeg'))[0]);
+        if ($bytes === '' || ! str_starts_with($mime, 'image/')) {
+            $this->lastError = 'Free image service returned no image.';
+
+            return null;
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
     }
 
     /** Gemini image model (image-to-image when a reference is given). */
