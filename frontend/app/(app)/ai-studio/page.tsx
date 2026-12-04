@@ -144,7 +144,7 @@ function ImagesTab() {
 
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="muted" style={{ fontSize: 12, marginBottom: 10, padding: "8px 11px", background: "#f3f6ff", borderRadius: 9, border: "1px solid #e0e6ff" }}>
-          💡 AI image generation uses <strong>Gemini</strong> or <strong>OpenAI</strong> (Claude/Anthropic can&apos;t make images). Add a Gemini or OpenAI API key in <strong>Settings → AI Provider</strong> to generate real images instead of placeholders.
+          💡 Images are auto-styled as <strong>professional agency creatives</strong> tailored to your <strong>active business</strong> (shown above) — just describe the subject. Generation uses <strong>Gemini</strong> or <strong>OpenAI</strong> (Claude/Anthropic can&apos;t make images); add a Gemini or OpenAI key in <strong>Settings → AI Provider</strong> for real images instead of placeholders.
         </div>
         <form onSubmit={generate}>
           <div className="field" style={{ marginBottom: 8 }}>

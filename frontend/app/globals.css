@@ -1130,54 +1130,60 @@ a:hover { text-decoration: underline; }
 }
 
 /* ===== GBP rich overview dashboard ===== */
+/* Dashboard sized a notch smaller/denser across the board (desktop too) so it
+   reads compact instead of oversized. Mobile overrides below stay in effect. */
+.gbp-dash { display: grid; gap: 13px; }
 .gbp-hero {
   background: var(--brand-grad);
   border-radius: var(--radius);
-  padding: 20px 24px;
+  padding: 15px 18px;
   display: flex; justify-content: space-between; align-items: center;
-  gap: 14px; flex-wrap: wrap; color: #fff;
-  box-shadow: 0 10px 30px rgba(76, 87, 216, .25);
+  gap: 12px; flex-wrap: wrap; color: #fff;
+  box-shadow: 0 8px 24px rgba(76, 87, 216, .22);
 }
-.gbp-hero-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.gbp-hero-sub { font-size: 13px; opacity: .92; margin-top: 4px; }
+.gbp-hero-title { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.gbp-hero-sub { font-size: 12px; opacity: .92; margin-top: 3px; }
 .gbp-live { color: #a7f3d0; font-weight: 700; }
 .gbp-hero-btn {
-  padding: 9px 16px; border-radius: 10px; background: #fff; color: #3a44c0;
-  border: none; font-size: 13px; font-weight: 700; cursor: pointer;
+  padding: 8px 14px; border-radius: 10px; background: #fff; color: #3a44c0;
+  border: none; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 .gbp-hero-btn:disabled { opacity: .7; cursor: default; }
 
 .gbp-cockpit {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 24px; display: grid; grid-template-columns: 210px 1fr; gap: 28px; align-items: start;
+  padding: 16px; display: grid; grid-template-columns: 160px 1fr; gap: 18px; align-items: start;
 }
-.gbp-sub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.gbp-sub-tile { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.gbp-sub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gbp-sub-tile { background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 10px 11px; }
 
 .gbp-dn-row {
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
-  border-radius: 12px; border: 1px solid var(--border); background: var(--bg);
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 11px; border: 1px solid var(--border); background: var(--bg);
   transition: border-color .15s, transform .15s;
 }
 .gbp-dn-row:hover { border-color: var(--accent); transform: translateX(3px); }
 .gbp-dn-rank {
-  width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff;
   font-size: 11px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
 }
 
-.gbp-modules { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.gbp-modules { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .gbp-module-card {
-  background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px;
   transition: border-color .15s, transform .15s;
 }
 .gbp-module-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 
-.gbp-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.gbp-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.gbp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.gbp-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
+.gbp-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+.gbp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+
+.gbp-dash .panel { padding: 15px; }
+.gbp-dash .panel h2 { font-size: 14.5px; }
 
 .gbp-acct {
-  border: 1px solid var(--border); border-radius: 14px; padding: 15px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 13px; padding: 12px; background: var(--card);
   transition: border-color .15s, transform .15s, box-shadow .15s;
 }
 .gbp-acct:hover { border-color: var(--accent); box-shadow: 0 8px 22px rgba(76, 87, 216, .12); transform: translateY(-2px); }

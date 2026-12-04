@@ -85,17 +85,11 @@ function GbpDashboard() {
 
   return (
     <div>
-      <PageHeader title="Google Reviews / GBP" subtitle="Reviews, posts, photos, insights and a health score for your active Google Business Profile." />
+      <PageHeader title="Google Reviews / GBP" subtitle="Reviews, posts, photos, insights and a health score for your active Google Business Profile."
+        action={overview ? <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} googleConnected={googleConnected} /> : undefined} />
 
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
       <GbpConnectBar />
-
-      {/* Accounts & Locations — directly under the connection status, always visible. */}
-      {overview && (
-        <div style={{ marginBottom: 16 }}>
-          <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} googleConnected={googleConnected} />
-        </div>
-      )}
 
       <div className="gbp-tabs" style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--border)", marginBottom: 16, flexWrap: "wrap" }}>
         {TABS.map((t) => (
@@ -226,9 +220,6 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
   { overview: GbpOverview; onSelectActive: (id: string) => void; onReload: () => void; onSync: () => void; busy: boolean; syncStatus: "idle" | "syncing" | "synced" | "failed"; googleConnected?: boolean }) {
   const [popup, setPopup] = useState(false);
   const [q, setQ] = useState("");
-  // Once a location is connected, keep this management panel collapsed so the
-  // actual dashboard (Overview) surfaces right away; it expands on demand.
-  const [expanded, setExpanded] = useState(false);
 
   const allLocs = overview.locations ?? [];
   const available = overview.hidden_locations ?? [];
@@ -266,107 +257,39 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
   ].filter((r) => !ql || r.name.toLowerCase().includes(ql));
 
   return (
-    <div className="panel">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div>
-          <h2 style={{ fontSize: 15, margin: 0 }}>Your Accounts &amp; Locations</h2>
-          {activeId && (
-            <div style={{ fontSize: 12.5, marginTop: 3 }}>
-              <span className="muted">Active location: </span>
-              <span style={{ fontWeight: 800, color: "var(--accent)" }}>● {activeName}</span>
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          {/* Compact active-profile switcher — always reachable (no need to expand). */}
-          {connected.length > 1 && (
-            <select value={activeId ?? ""} onChange={(e) => onSelectActive(e.target.value)}
-              title="Switch active business profile"
-              style={{ padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", fontSize: 13, fontWeight: 700, maxWidth: 220, cursor: "pointer", color: "var(--accent)", background: "var(--card, #fff)" }}>
-              {connected.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-          )}
-          {/* ONE prominent, clearly-highlighted Sync Profile button + status. */}
-          <button
-            onClick={onSync}
-            disabled={busy}
-            data-tour="gbp-sync"
-            style={{
-              display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 20px", borderRadius: 12, border: "none",
-              fontSize: 14, fontWeight: 800, cursor: busy ? "default" : "pointer", color: "#fff",
-              background: syncStatus === "failed" ? "#dc2626" : "var(--brand-grad, var(--accent))",
-              boxShadow: "0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent)", opacity: busy ? 0.85 : 1,
-              // Highlight ONE button at a time: only pulse Sync once Google is
-              // connected (before that, Connect Google is the highlighted step).
-              animation: (googleConnected && (syncStatus === "idle" || syncStatus === "failed")) ? "eydiaSyncPulse 1.8s ease-in-out infinite" : undefined,
-            }}
-            title="Sync the active business profile from Google"
-          >
-            {syncStatus === "syncing" || busy ? "⏳ Syncing…"
-              : syncStatus === "synced" ? "✓ Synced — Sync again"
-              : syncStatus === "failed" ? "⚠ Sync failed — Retry"
-              : "🔄 Sync Profile"}
-          </button>
-          <button className="btn" data-tour="gbp-locations" style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700 }} onClick={() => { setQ(""); setPopup(true); }}>
-            📋 All locations ({allLocs.length + available.length})
-          </button>
-        </div>
-      </div>
-
-      {/* Compact by default: once at least one location is connected, tuck the slot
-          usage + location cards behind a toggle so the dashboard (Overview) shows
-          immediately. It expands on demand. */}
-      {connected.length >= 1 && (
-        <button type="button" onClick={() => setExpanded((v) => !v)}
-          style={{ marginTop: 12, background: "none", border: "none", color: "var(--accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", padding: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
-          {expanded ? "▴ Hide locations" : `▾ Manage locations (${connected.length})`}
-        </button>
-      )}
-
-      {(expanded || connected.length === 0) && (<>
-      {/* Slot usage */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, padding: "9px 13px", borderRadius: 10, background: full ? "#fff6f5" : "#eef6ff", border: `1px solid ${full ? "#f3d6d2" : "#d6e4ff"}`, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 13 }}>📍</span>
-        <span style={{ fontSize: 12.5, color: full ? "#a93226" : "#2160ef", flex: 1, minWidth: 180 }}>
-          Using <strong>{used}</strong> of <strong>{limit ?? "unlimited"}</strong> location slot{limit === 1 ? "" : "s"}.
-          {full ? " Limit reached — upgrade your plan to connect more locations." : " Only the active location’s reviews, posts & insights are shown below."}
-        </span>
-        {full && <button className="btn-mini" style={{ color: "#fff", background: "#2160ef", border: "none" }} onClick={upgrade}>Upgrade plan</button>}
-      </div>
-
-      {/* Connected location cards (the switch set). */}
-      {connected.length === 0 ? (
-        <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>No connected locations yet. Open <strong>All locations</strong> to connect one, or Connect Google and Sync.</p>
-      ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 12, marginTop: 12 }}>
-          {connected.map((l) => {
-            const isActive = l.id === activeId;
-            return (
-              <div key={l.id} className="gbp-acct" onClick={() => onSelectActive(l.id)}
-                style={{ position: "relative", cursor: "pointer", border: isActive ? "2px solid var(--accent)" : undefined, boxShadow: isActive ? "0 8px 22px color-mix(in srgb, var(--accent) 20%, transparent)" : undefined }}>
-                {isActive && <span style={{ position: "absolute", top: -9, left: 14, background: "var(--brand-grad, var(--accent))", color: "#fff", fontSize: 9.5, fontWeight: 800, padding: "2px 9px", borderRadius: 999 }}>● ACTIVE</span>}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                  <div style={{ width: 38, height: 38, borderRadius: 11, background: "#eef1ff", color: "var(--accent)", display: "grid", placeItems: "center", fontWeight: 700 }}>{(l.name ?? "?").slice(0, 1).toUpperCase()}</div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    {l.slot_no != null && <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: "#eef1ff", color: "var(--accent)" }}>Slot {l.slot_no}</span>}
-                    <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 9px", borderRadius: 999, background: l.is_verified ? "#e7f7ef" : "var(--bg)", color: l.is_verified ? "#0a7d47" : "var(--muted)" }}>{l.is_verified ? "Live" : "Synced"}</span>
-                  </div>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</div>
-                <div className="muted" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.address ?? "—"}</div>
-                <div style={{ display: "flex", gap: 16, marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", alignItems: "center" }}>
-                  <div><b style={{ fontSize: 16 }}>{(l.avg_rating ?? l.rating ?? 0).toFixed(1)}</b><div className="muted" style={{ fontSize: 11 }}>★ Rating</div></div>
-                  <div><b style={{ fontSize: 16 }}>{l.total_reviews ?? l.review_count ?? 0}</b><div className="muted" style={{ fontSize: 11 }}>Reviews</div></div>
-                  <div style={{ marginLeft: "auto" }}>
-                    <button className="btn-mini" title="Disconnect — the slot stays reserved for this same location" onClick={(e) => { e.stopPropagation(); disconnectLoc(l.id, l.name ?? "this"); }}>Disconnect</button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      </>)}
+    <div className="gbp-acct-bar" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+      {/* Compact active-profile switcher — switch without opening anything. */}
+      {connected.length > 1 ? (
+        <select value={activeId ?? ""} onChange={(e) => onSelectActive(e.target.value)}
+          title="Switch active business profile"
+          style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", fontSize: 12.5, fontWeight: 700, maxWidth: 190, cursor: "pointer", color: "var(--accent)", background: "var(--card, #fff)" }}>
+          {connected.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      ) : activeId ? (
+        <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={activeName}>● {activeName}</span>
+      ) : null}
+      {/* ONE prominent Sync button. */}
+      <button
+        onClick={onSync}
+        disabled={busy}
+        data-tour="gbp-sync"
+        style={{
+          display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 15px", borderRadius: 11, border: "none",
+          fontSize: 13, fontWeight: 800, cursor: busy ? "default" : "pointer", color: "#fff",
+          background: syncStatus === "failed" ? "#dc2626" : "var(--brand-grad, var(--accent))",
+          boxShadow: "0 6px 16px color-mix(in srgb, var(--accent) 28%, transparent)", opacity: busy ? 0.85 : 1,
+          animation: (googleConnected && (syncStatus === "idle" || syncStatus === "failed")) ? "eydiaSyncPulse 1.8s ease-in-out infinite" : undefined,
+        }}
+        title="Sync the active business profile from Google"
+      >
+        {syncStatus === "syncing" || busy ? "⏳ Syncing…"
+          : syncStatus === "synced" ? "✓ Synced"
+          : syncStatus === "failed" ? "⚠ Retry sync"
+          : "🔄 Sync Profile"}
+      </button>
+      <button className="btn" data-tour="gbp-locations" style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto" }} onClick={() => { setQ(""); setPopup(true); }}>
+        📋 All locations ({allLocs.length + available.length})
+      </button>
 
       {/* ── All-locations popup (search + connect) ── */}
       {popup && (
@@ -454,7 +377,7 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
   ];
 
   return (
-    <div className="gbp-dash" style={{ display: "grid", gap: 16 }}>
+    <div className="gbp-dash">
       {/* Hero */}
       <div className="gbp-hero">
         <div>
@@ -471,8 +394,8 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
       {/* Business health cockpit */}
       <div className="gbp-cockpit">
         <div style={{ textAlign: "center" }}>
-          <Donut size={150} thickness={12} segments={[{ value: score, color: scoreColor }, { value: 100 - score, color: "var(--border)" }]}>
-            <div style={{ fontSize: 40, fontWeight: 800, color: scoreColor, lineHeight: 1 }}>{score}</div>
+          <Donut size={120} thickness={11} segments={[{ value: score, color: scoreColor }, { value: 100 - score, color: "var(--border)" }]}>
+            <div style={{ fontSize: 32, fontWeight: 800, color: scoreColor, lineHeight: 1 }}>{score}</div>
             <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", color: "var(--muted)", marginTop: 2 }}>{scoreLabel}</div>
           </Donut>
           <div style={{ fontWeight: 800, fontSize: 16, marginTop: 10 }}>Business Health</div>
@@ -540,7 +463,7 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
               <span style={{ width: 28, height: 28, borderRadius: 8, display: "grid", placeItems: "center", fontSize: 14, background: `${m.color}22`, color: m.color }}>{m.icon}</span>
               <span style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".03em" }}>{m.label}</span>
             </div>
-            <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>{m.value}</div>
+            <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1 }}>{m.value}</div>
             <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{m.sub}</div>
             {m.go && <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)", marginTop: 8 }}>Open →</div>}
           </div>
@@ -560,8 +483,8 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
         <div className="panel">
           <h2 style={{ fontSize: 15 }}>Average Rating and Breakdown</h2>
           <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-            <Donut size={130} thickness={16} segments={[{ value: avg, color: "#4c57d8" }, { value: Math.max(0, 5 - avg), color: "var(--border)" }]}>
-              <div style={{ fontSize: 26, fontWeight: 800 }}>{avg.toFixed(2)}</div>
+            <Donut size={112} thickness={14} segments={[{ value: avg, color: "#4c57d8" }, { value: Math.max(0, 5 - avg), color: "var(--border)" }]}>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{avg.toFixed(2)}</div>
               <div className="muted" style={{ fontSize: 11 }}>{total} Reviews</div>
             </Donut>
             <div style={{ flex: 1, minWidth: 140, display: "grid", gap: 7 }}>
@@ -585,12 +508,12 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
         <div className="panel">
           <h2 style={{ fontSize: 15 }}>Reviews by Directory</h2>
           <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-            <Donut size={130} thickness={16} segments={[
+            <Donut size={112} thickness={14} segments={[
               { value: charts?.directory.Google ?? total, color: "#4c57d8" },
               { value: charts?.directory.Facebook ?? 0, color: "#f59e0b" },
               { value: charts?.directory.Others ?? 0, color: "#ef4444" },
             ]}>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{total}</div>
+              <div style={{ fontSize: 21, fontWeight: 800 }}>{total}</div>
               <div className="muted" style={{ fontSize: 11 }}>Total</div>
             </Donut>
             <div style={{ flex: 1, minWidth: 120, display: "grid", gap: 10 }}>
@@ -604,8 +527,8 @@ function OverviewTab({ overview, busy, syncStatus, onSync, onGoTab, onReload, on
         <div className="panel">
           <h2 style={{ fontSize: 15 }}>Replies and Breakdown</h2>
           <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-            <Donut size={130} thickness={16} segments={[{ value: replied, color: "#4c57d8" }, { value: unreplied, color: "#c7d0e8" }]}>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{replyPct}%</div>
+            <Donut size={112} thickness={14} segments={[{ value: replied, color: "#4c57d8" }, { value: unreplied, color: "#c7d0e8" }]}>
+              <div style={{ fontSize: 21, fontWeight: 800 }}>{replyPct}%</div>
               <div className="muted" style={{ fontSize: 11 }}>Replied</div>
             </Donut>
             <div style={{ flex: 1, minWidth: 120, display: "grid", gap: 10 }}>
@@ -680,7 +603,7 @@ function Kpi({ icon, grad, label, value, sub, valueColor }:
     <div className="panel" style={{ padding: "16px 18px" }}>
       <div style={{ width: 42, height: 42, borderRadius: 12, display: "grid", placeItems: "center", color: "#fff", fontSize: 18, background: grad, marginBottom: 12 }}>{icon}</div>
       <div style={{ fontSize: 11.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".03em", color: "var(--muted)" }}>{label}</div>
-      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1, marginTop: 6, color: valueColor }}>{value}</div>
+      <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1, marginTop: 5, color: valueColor }}>{value}</div>
       <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{sub}</div>
     </div>
   );
@@ -698,7 +621,7 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 function QuickAction({ icon, grad, title, sub, onClick }: { icon: string; grad: string; title: string; sub: string; onClick: () => void }) {
   return (
     <div className="gbp-quick" onClick={onClick}>
-      <div style={{ width: 44, height: 44, borderRadius: 12, display: "grid", placeItems: "center", color: "#fff", fontSize: 20, background: grad, flexShrink: 0 }}>{icon}</div>
+      <div style={{ width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center", color: "#fff", fontSize: 18, background: grad, flexShrink: 0 }}>{icon}</div>
       <div><div style={{ fontWeight: 700, fontSize: 14 }}>{title}</div><div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{sub}</div></div>
     </div>
   );

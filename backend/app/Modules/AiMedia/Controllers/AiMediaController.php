@@ -70,7 +70,14 @@ class AiMediaController extends Controller
             $refMime = $file->getMimeType();
         }
 
-        $image = $this->ai->generateImage($data['prompt'], $refBytes, $refMime);
+        // Turn the user's short description into a professional, business-aware
+        // art-direction prompt so the output looks like an agency creative made
+        // for THIS business — not a generic/simple image. We keep the original
+        // prompt for display and send the enriched one to the model.
+        $location = \App\Models\GbpLocation::find($this->activeLocationId($request));
+        $enriched = $this->marketingPrompt($data['prompt'], $location);
+
+        $image = $this->ai->generateImage($enriched, $refBytes, $refMime);
         $source = $image ? 'ai' : 'fallback';
         $reason = $image ? null : $this->ai->getLastError();
         if (! $image) {
@@ -118,6 +125,54 @@ class AiMediaController extends Controller
             'source' => $m->source,
             'created_at' => $m->created_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Compose a professional, business-aware image-generation prompt from the
+     * customer's short description plus the active location's details, so the
+     * result reads like a polished digital-marketing-agency creative made for
+     * THIS business instead of a plain, generic image.
+     */
+    private function marketingPrompt(string $userPrompt, ?\App\Models\GbpLocation $loc): string
+    {
+        $about = [];
+        if ($loc) {
+            $name = trim((string) $loc->name);
+            if ($name !== '') {
+                $about[] = "the business \"{$name}\"";
+            }
+            if ($cat = trim((string) ($loc->category ?? ''))) {
+                $about[] = "industry: {$cat}";
+            }
+            if ($city = $this->cityOf($loc)) {
+                $about[] = "location: {$city}";
+            }
+            $desc = trim((string) ($loc->meta['description'] ?? ''));
+            if ($desc !== '') {
+                $about[] = 'about the business: ' . mb_strimwidth($desc, 0, 160, '…');
+            }
+        }
+        $ctx = $about ? (' Business context — ' . implode('; ', $about) . '.') : '';
+
+        return 'Create a professional, high-end MARKETING visual, designed like a modern digital-marketing agency creative.'
+            . $ctx
+            . ' Subject requested by the customer: ' . trim($userPrompt) . '.'
+            . ' Style: clean, premium composition with a strong focal point, balanced professional lighting, a modern on-brand colour palette, crisp and realistic (or sleek flat design where that suits the subject),'
+            . ' social-media ready in a square 1:1 frame, with tasteful negative space for text.'
+            . ' Any text in the image must be perfectly spelled and clearly legible. No watermark, no stock-photo feel, no clutter.';
+    }
+
+    /** Best-effort city from the location's address ("…, City, State"). */
+    private function cityOf(\App\Models\GbpLocation $loc): ?string
+    {
+        $addr = trim((string) ($loc->address ?? ''));
+        if ($addr === '') {
+            return null;
+        }
+        $parts = array_values(array_filter(array_map('trim', explode(',', $addr))));
+        $n = count($parts);
+
+        return $n >= 2 ? $parts[$n - 2] : ($parts[0] ?? null);
     }
 
     /** A labelled SVG placeholder (base64 data URI) when image AI is unavailable. */

@@ -322,21 +322,35 @@ class AiReplyService
             $order = array_values(array_unique(array_merge(['gemini'], $order)));
         }
 
+        // Collect every provider's failure reason so the UI can show WHY nothing
+        // was produced — e.g. "OpenAI …: your org must be verified" alongside
+        // "Gemini …: credits depleted" — instead of only the last provider's error.
+        $errors = [];
         foreach ($order as $provider) {
             if ($provider === 'gemini' && $this->keyFor('gemini')) {
                 $img = $this->callGeminiImage($prompt, $refBytes, $refMime);
                 if ($img) {
                     return $img;
                 }
+                if ($this->lastError) {
+                    $errors[] = $this->lastError;
+                }
             } elseif ($provider === 'openai' && $this->keyFor('openai')) {
                 $img = $this->callOpenAIImage($prompt);
                 if ($img) {
                     return $img;
                 }
+                if ($this->lastError) {
+                    $errors[] = $this->lastError;
+                }
             }
         }
 
-        // Nothing worked — $this->lastError holds the last provider's reason.
+        // Nothing worked — surface every provider's reason, not just the last one.
+        if ($errors) {
+            $this->lastError = implode(' · ', array_values(array_unique($errors)));
+        }
+
         return null;
     }
 
