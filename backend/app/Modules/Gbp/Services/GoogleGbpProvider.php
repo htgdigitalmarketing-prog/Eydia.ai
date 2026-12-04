@@ -115,16 +115,33 @@ class GoogleGbpProvider
     public function listAccounts(Integration $integration): array
     {
         $this->lastError = null;
-        $res = $this->client($integration)->get('https://mybusinessaccountmanagement.googleapis.com/v1/accounts');
+        $accounts = [];
+        $pageToken = null;
+        $guard = 0;
 
-        if (! $res->successful()) {
-            Log::warning('GBP listAccounts failed: ' . $res->status() . ' ' . $res->body());
-            $this->lastError ??= $this->describeFailure($res);
+        // Follow nextPageToken so users with many Business Profile accounts get
+        // all of them, not just the first page.
+        do {
+            $query = ['pageSize' => 100];
+            if ($pageToken) {
+                $query['pageToken'] = $pageToken;
+            }
+            $res = $this->client($integration)->get('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', $query);
 
-            return [];
-        }
+            if (! $res->successful()) {
+                Log::warning('GBP listAccounts failed: ' . $res->status() . ' ' . $res->body());
+                $this->lastError ??= $this->describeFailure($res);
 
-        return $res->json('accounts', []);
+                return $accounts;
+            }
+
+            foreach ($res->json('accounts', []) as $acc) {
+                $accounts[] = $acc;
+            }
+            $pageToken = $res->json('nextPageToken');
+        } while ($pageToken && ++$guard < 50);
+
+        return $accounts;
     }
 
     /** Locations under an account ("accounts/123"); returns normalized rows. */
@@ -132,20 +149,31 @@ class GoogleGbpProvider
     {
         $this->lastError = null;
         $url = "https://mybusinessbusinessinformation.googleapis.com/v1/{$accountName}/locations";
-        $res = $this->client($integration)->get($url, [
-            'readMask' => 'name,title,storefrontAddress,phoneNumbers,websiteUri,categories,metadata,regularHours,profile,serviceArea',
-            'pageSize' => 100,
-        ]);
-
-        if (! $res->successful()) {
-            Log::warning('GBP listLocations failed: ' . $res->status() . ' ' . $res->body());
-            $this->lastError ??= $this->describeFailure($res);
-
-            return [];
-        }
-
         $out = [];
-        foreach ($res->json('locations', []) as $loc) {
+        $pageToken = null;
+        $guard = 0;
+
+        // Google returns at most 100 locations per page. Follow nextPageToken so
+        // accounts with more than 100 locations (e.g. ~140 profiles) sync fully
+        // instead of being capped at the first page.
+        do {
+            $query = [
+                'readMask' => 'name,title,storefrontAddress,phoneNumbers,websiteUri,categories,metadata,regularHours,profile,serviceArea',
+                'pageSize' => 100,
+            ];
+            if ($pageToken) {
+                $query['pageToken'] = $pageToken;
+            }
+            $res = $this->client($integration)->get($url, $query);
+
+            if (! $res->successful()) {
+                Log::warning('GBP listLocations failed: ' . $res->status() . ' ' . $res->body());
+                $this->lastError ??= $this->describeFailure($res);
+
+                return $out;
+            }
+
+            foreach ($res->json('locations', []) as $loc) {
             $addr = '';
             if (isset($loc['storefrontAddress'])) {
                 $a = $loc['storefrontAddress'];
@@ -187,7 +215,9 @@ class GoogleGbpProvider
                 'is_verified' => (bool) ($loc['metadata']['hasVoiceOfMerchant'] ?? false),
                 'meta' => $meta,
             ];
-        }
+            }
+            $pageToken = $res->json('nextPageToken');
+        } while ($pageToken && ++$guard < 50);
 
         return $out;
     }

@@ -226,6 +226,9 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
   { overview: GbpOverview; onSelectActive: (id: string) => void; onReload: () => void; onSync: () => void; busy: boolean; syncStatus: "idle" | "syncing" | "synced" | "failed"; googleConnected?: boolean }) {
   const [popup, setPopup] = useState(false);
   const [q, setQ] = useState("");
+  // Once a location is connected, keep this management panel collapsed so the
+  // actual dashboard (Overview) surfaces right away; it expands on demand.
+  const [expanded, setExpanded] = useState(false);
 
   const allLocs = overview.locations ?? [];
   const available = overview.hidden_locations ?? [];
@@ -264,7 +267,6 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
 
   return (
     <div className="panel">
-      <style>{`@keyframes eydiaSwitchPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}`}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div>
           <h2 style={{ fontSize: 15, margin: 0 }}>Your Accounts &amp; Locations</h2>
@@ -276,6 +278,14 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
           )}
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {/* Compact active-profile switcher — always reachable (no need to expand). */}
+          {connected.length > 1 && (
+            <select value={activeId ?? ""} onChange={(e) => onSelectActive(e.target.value)}
+              title="Switch active business profile"
+              style={{ padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", fontSize: 13, fontWeight: 700, maxWidth: 220, cursor: "pointer", color: "var(--accent)", background: "var(--card, #fff)" }}>
+              {connected.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          )}
           {/* ONE prominent, clearly-highlighted Sync Profile button + status. */}
           <button
             onClick={onSync}
@@ -303,24 +313,17 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
         </div>
       </div>
 
-      {/* Highlighted active-profile switcher (when more than one connected). */}
-      {connected.length > 1 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12, padding: "13px 16px", borderRadius: 14, background: "var(--brand-grad, var(--accent))", color: "#fff", boxShadow: "0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent)" }}>
-          <span style={{ fontSize: 22 }}>🏢</span>
-          <div style={{ flex: 1, minWidth: 140 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, opacity: .85, letterSpacing: ".4px" }}>ACTIVE GOOGLE PROFILE · <span style={{ opacity: .95 }}>{connected.length} connected</span></div>
-            <div style={{ fontSize: 15, fontWeight: 800 }}>{activeName}</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,.16)", border: "1px solid rgba(255,255,255,.4)", borderRadius: 12, padding: "5px 6px 5px 12px", animation: "eydiaSwitchPulse 2.2s ease-in-out infinite" }}>
-            <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".3px", whiteSpace: "nowrap" }}>🔁 SWITCH</span>
-            <select value={activeId ?? ""} onChange={(e) => onSelectActive(e.target.value)}
-              style={{ padding: "9px 12px", borderRadius: 9, border: "none", fontSize: 13.5, fontWeight: 800, minWidth: 180, cursor: "pointer", color: "var(--accent)", background: "#fff" }}>
-              {connected.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-          </div>
-        </div>
+      {/* Compact by default: once at least one location is connected, tuck the slot
+          usage + location cards behind a toggle so the dashboard (Overview) shows
+          immediately. It expands on demand. */}
+      {connected.length >= 1 && (
+        <button type="button" onClick={() => setExpanded((v) => !v)}
+          style={{ marginTop: 12, background: "none", border: "none", color: "var(--accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", padding: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {expanded ? "▴ Hide locations" : `▾ Manage locations (${connected.length})`}
+        </button>
       )}
 
+      {(expanded || connected.length === 0) && (<>
       {/* Slot usage */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, padding: "9px 13px", borderRadius: 10, background: full ? "#fff6f5" : "#eef6ff", border: `1px solid ${full ? "#f3d6d2" : "#d6e4ff"}`, flexWrap: "wrap" }}>
         <span style={{ fontSize: 13 }}>📍</span>
@@ -363,6 +366,7 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
           })}
         </div>
       )}
+      </>)}
 
       {/* ── All-locations popup (search + connect) ── */}
       {popup && (
