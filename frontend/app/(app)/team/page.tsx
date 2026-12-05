@@ -9,7 +9,9 @@ import { LoadingBlock } from "@/components/Preloader";
 
 type FormState = { name: string; email: string; password: string; role: string; features: string[] };
 // New agents start with the most common customer-facing tools ticked.
-const EMPTY: FormState = { name: "", email: "", password: "", role: "agent", features: ["inbox", "contacts"] };
+// New agents start with NO features ticked — the admin consciously picks what
+// each one can access (Dashboard is always visible regardless).
+const EMPTY: FormState = { name: "", email: "", password: "", role: "agent", features: [] };
 
 export default function TeamPage() {
   const me = useUser();

@@ -314,7 +314,7 @@ a:hover { text-decoration: underline; }
   font-size: 14px;
   outline: none;
   transition: border-color .15s;
-  background: #fff;
+  background: var(--card);
   color: var(--text);
   font-family: inherit;
 }
@@ -732,7 +732,7 @@ a:hover { text-decoration: underline; }
 .bubble .status-read { color: #53bdeb; }
 
 .compose-bar { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; background: #f0f2f5; position: relative; }
-.compose-bar input { flex: 1; padding: 11px 14px; border: 1px solid var(--border); border-radius: 22px; font-size: 14px; outline: none; background: #fff; }
+.compose-bar input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--border); border-radius: 22px; font-size: 14px; outline: none; background: #fff; }
 .compose-bar input:focus { border-color: var(--green); }
 .compose-bar button { width: 42px; height: 42px; border-radius: 50%; background: var(--green); color: #fff; border: none; cursor: pointer; font-size: 18px; display: grid; place-items: center; flex-shrink: 0; }
 .compose-bar button:disabled { opacity: .5; cursor: not-allowed; }
@@ -807,8 +807,11 @@ a:hover { text-decoration: underline; }
 .reply-bar-close { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(0,0,0,.08); cursor: pointer; font-size: 14px; display: grid; place-items: center; flex-shrink: 0; align-self: center; }
 
 /* Message info overlay */
-.msg-info-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; display: grid; place-items: center; }
-.msg-info-panel { background: #fff; border-radius: 14px; padding: 20px; width: 360px; max-width: 90vw; max-height: 90vh; overflow-y: auto; overflow-x: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+/* The overlay itself scrolls and the panel centres with margin:auto — so a tall
+   modal (e.g. the agent form) is never clipped on phones (its Save button stays
+   reachable), and it adapts to dark theme (var tokens, not hardcoded white). */
+.msg-info-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; display: flex; justify-content: center; align-items: flex-start; padding: 20px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.msg-info-panel { margin: auto; background: var(--card); color: var(--text); border-radius: 14px; padding: 20px; width: 360px; max-width: 90vw; overflow-x: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
 
 /* ---- Mobile hamburger toggle ---- */
 .menu-toggle { display: none; }
