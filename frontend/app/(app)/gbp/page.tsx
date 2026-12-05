@@ -6,11 +6,27 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   api, ApiError, GbpConnection, GbpOverview, GbpReviewItem,
   GbpPostItem, GbpPhotoItem, GbpInsights, GbpHealth, GbpLocationItem, GbpOptimizeResult, BusinessSiteInfo,
+  LocationAddonInfo,
 } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { useUser } from "@/lib/user-context";
 import { getActiveLocationId, setActiveLocation } from "@/lib/activeLocation";
 
 const stars = (n: number) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+/** Load the Razorpay checkout script once (resolves true when ready). */
+function loadRazorpay(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const w = window as unknown as { Razorpay?: unknown };
+    if (w.Razorpay) return resolve(true);
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
 
 const TABS = [
   { k: "overview", label: "Overview", icon: "📊" },
@@ -91,13 +107,10 @@ function GbpDashboard() {
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
       <GbpConnectBar />
 
-      <div className="gbp-tabs" style={{ display: "flex", gap: 6, borderBottom: "1px solid var(--border)", marginBottom: 16, flexWrap: "wrap" }}>
+      <div className="gbp-tabs">
         {TABS.map((t) => (
-          <button key={t.k} onClick={() => setTab(t.k)}
-            style={{ border: "none", background: "none", padding: "10px 14px", cursor: "pointer", fontSize: 14, fontWeight: 600,
-              color: tab === t.k ? "var(--accent)" : "var(--muted)",
-              borderBottom: `2px solid ${tab === t.k ? "var(--accent)" : "transparent"}`, marginBottom: -1 }}>
-            <span style={{ marginRight: 6 }}>{t.icon}</span>{t.label}
+          <button key={t.k} onClick={() => setTab(t.k)} className={`gbp-tab${tab === t.k ? " active" : ""}`}>
+            <span className="gbp-tab-ic">{t.icon}</span><span className="gbp-tab-label">{t.label}</span>
           </button>
         ))}
       </div>
@@ -219,6 +232,8 @@ const STAR_COLORS: Record<number, string> = { 1: "#ef4444", 2: "#f97316", 3: "#f
 function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, syncStatus, googleConnected }:
   { overview: GbpOverview; onSelectActive: (id: string) => void; onReload: () => void; onSync: () => void; busy: boolean; syncStatus: "idle" | "syncing" | "synced" | "failed"; googleConnected?: boolean }) {
   const [popup, setPopup] = useState(false);
+  const [switchPopup, setSwitchPopup] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
   const [q, setQ] = useState("");
 
   const allLocs = overview.locations ?? [];
@@ -246,7 +261,6 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
     if (!(await confirmDialog({ message: `Permanently remove "${name}" and its reviews/posts? It won't come back on the next Sync.`, confirmText: "Remove", danger: true }))) return;
     try { await api.gbp.removeLocation(t, id); onReload(); } catch (e) { toastError(e as ApiError); }
   }
-  const upgrade = () => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("eydia:upgrade", { detail: { code: "plan_required", message: "Upgrade your plan to connect more Google locations." } })); };
 
   // One row in the "All locations" popup.
   const ql = q.trim().toLowerCase();
@@ -258,16 +272,15 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
 
   return (
     <div className="gbp-acct-bar" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-      {/* Compact active-profile switcher — switch without opening anything. */}
-      {connected.length > 1 ? (
-        <select value={activeId ?? ""} onChange={(e) => onSelectActive(e.target.value)}
-          title="Switch active business profile"
-          style={{ padding: "8px 11px", borderRadius: 10, border: "1px solid var(--border)", fontSize: 12.5, fontWeight: 700, maxWidth: 190, cursor: "pointer", color: "var(--accent)", background: "var(--card, #fff)" }}>
-          {connected.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      ) : activeId ? (
-        <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--accent)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={activeName}>● {activeName}</span>
-      ) : null}
+      {/* Active profile chip + an explicit Switch Profile button. */}
+      {activeId && (
+        <span className="gbp-active-chip" title={activeName}>● {activeName}</span>
+      )}
+      <button className="btn gbp-switch-btn" title="Switch active business profile"
+        style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto", background: "var(--card,#fff)", color: "var(--accent)", border: "1px solid var(--accent)", boxShadow: "none" }}
+        onClick={() => setSwitchPopup(true)}>
+        🔁 Switch Profile
+      </button>
       {/* ONE prominent Sync button. */}
       <button
         onClick={onSync}
@@ -290,6 +303,13 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
       <button className="btn" data-tour="gbp-locations" style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto" }} onClick={() => { setQ(""); setPopup(true); }}>
         📋 All locations ({allLocs.length + available.length})
       </button>
+      {full && (
+        <button className="btn gbp-buy-btn" title="Your location slots are full — buy more"
+          style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 800, width: "auto", background: "linear-gradient(135deg,#16a34a,#0ea371)", color: "#fff", border: "none" }}
+          onClick={() => setBuyOpen(true)}>
+          🛒 Buy location
+        </button>
+      )}
 
       {/* ── All-locations popup (search + connect) ── */}
       {popup && (
@@ -329,7 +349,7 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
                       ) : (r.can_connect ?? true) ? (
                         <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }} onClick={() => connectLoc(r.id, r.name)}>Connect</button>
                       ) : (
-                        <button className="btn-mini" onClick={upgrade}>🔒 Upgrade</button>
+                        <button className="btn-mini" style={{ color: "#fff", background: "#16a34a", border: "none" }} title="Slots full — buy more locations" onClick={() => { setPopup(false); setBuyOpen(true); }}>🛒 Buy location</button>
                       )}
                       <button className="btn-mini" title="Permanently remove" style={{ color: "#c0392b" }} onClick={() => removeLoc(r.id, r.name)}>Remove</button>
                     </div>
@@ -340,6 +360,144 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
           </div>
         </div>
       )}
+
+      {/* ── Switch Profile popup — pick the active connected profile ── */}
+      {switchPopup && (
+        <div onClick={() => setSwitchPopup(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.5)", zIndex: 5000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "8vh 16px" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--card,#fff)", borderRadius: 16, width: "min(460px,100%)", maxHeight: "80vh", display: "flex", flexDirection: "column", boxShadow: "0 24px 60px rgba(0,0,0,.3)" }}>
+            <div style={{ padding: "16px 18px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>Switch profile</div>
+              <button className="btn-mini" onClick={() => setSwitchPopup(false)}>✕ Close</button>
+            </div>
+            <div style={{ overflowY: "auto", padding: "12px 18px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
+              {connected.length === 0 ? (
+                <p className="muted" style={{ fontSize: 13 }}>No connected profiles yet. Connect a location from “All locations”.</p>
+              ) : connected.map((l) => {
+                const isActive = l.id === activeId;
+                return (
+                  <button key={l.id} onClick={() => { onSelectActive(l.id); setSwitchPopup(false); }}
+                    style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 13px", borderRadius: 11, cursor: "pointer", textAlign: "left",
+                      border: `1.5px solid ${isActive ? "var(--accent)" : "var(--border)"}`,
+                      background: isActive ? "color-mix(in srgb, var(--accent) 10%, transparent)" : "var(--bg)" }}>
+                    <span style={{ fontSize: 16 }}>{isActive ? "✅" : "🏢"}</span>
+                    <span style={{ flex: 1, fontWeight: 700, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
+                    {isActive && <span style={{ fontSize: 10, fontWeight: 800, color: "var(--accent)" }}>ACTIVE</span>}
+                  </button>
+                );
+              })}
+              <button className="btn-mini" style={{ marginTop: 4 }} onClick={() => { setSwitchPopup(false); setQ(""); setPopup(true); }}>📋 Manage all locations</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {buyOpen && <BuyLocationModal onClose={() => setBuyOpen(false)} onPurchased={() => { setBuyOpen(false); onReload(); }} />}
+    </div>
+  );
+}
+
+/* Buy extra GBP location slots — one-time Razorpay purchase at the Super-Admin
+   per-location price. On success the tenant's location limit is raised, so the
+   client can connect more Google locations. */
+function BuyLocationModal({ onClose, onPurchased }: { onClose: () => void; onPurchased: () => void }) {
+  const user = useUser();
+  const [info, setInfo] = useState<LocationAddonInfo | null>(null);
+  const [qty, setQty] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [buying, setBuying] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = getToken(); if (!t) return;
+    api.gbp.addonInfo(t).then(setInfo).catch((e) => setErr((e as ApiError).message)).finally(() => setLoading(false));
+  }, []);
+
+  const price = info?.price ?? 0;
+  const total = price * qty;
+
+  async function buy() {
+    const t = getToken(); if (!t) return;
+    setBuying(true); setErr(null);
+    try {
+      const order = await api.gbp.orderAddon(t, qty);
+      const ready = await loadRazorpay();
+      if (!ready) { setErr("Could not load the payment gateway. Please try again."); setBuying(false); return; }
+      const RazorpayCtor = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void } }).Razorpay;
+      const rzp = new RazorpayCtor({
+        key: order.key_id, amount: order.amount, currency: order.currency, order_id: order.order_id,
+        name: "Eydia.ai", description: `${qty} extra Google location${qty === 1 ? "" : "s"}`,
+        prefill: { name: user.tenant?.company_name ?? user.name, email: user.email },
+        theme: { color: "#16a34a" },
+        handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            const v = await api.gbp.confirmAddon(t, {
+              razorpay_order_id: resp.razorpay_order_id,
+              razorpay_payment_id: resp.razorpay_payment_id,
+              razorpay_signature: resp.razorpay_signature,
+            });
+            setDone(v.message);
+            toast(v.message, "success");
+            setTimeout(onPurchased, 1200);
+          } catch (e) { setErr((e as ApiError).message); } finally { setBuying(false); }
+        },
+        modal: { ondismiss: () => setBuying(false) },
+      });
+      rzp.open();
+    } catch (e) { setErr((e as ApiError).message); setBuying(false); }
+  }
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.5)", zIndex: 6100, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "8vh 16px" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--card,#fff)", borderRadius: 16, width: "min(440px,100%)", boxShadow: "0 24px 60px rgba(0,0,0,.3)", overflow: "hidden" }}>
+        <div style={{ padding: "16px 18px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontSize: 16, fontWeight: 800 }}>🛒 Buy more locations</div>
+          <button className="btn-mini" onClick={onClose}>✕ Close</button>
+        </div>
+        <div style={{ padding: "18px" }}>
+          {loading ? (
+            <p className="muted" style={{ fontSize: 13 }}>Loading price…</p>
+          ) : done ? (
+            <div style={{ textAlign: "center", padding: "10px 0" }}>
+              <div style={{ fontSize: 34 }}>✅</div>
+              <p style={{ fontWeight: 700, marginTop: 8 }}>{done}</p>
+            </div>
+          ) : !info?.configured ? (
+            <p className="muted" style={{ fontSize: 13.5 }}>
+              Extra locations aren&apos;t available to buy right now. Please contact support to increase your location limit.
+            </p>
+          ) : (
+            <>
+              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                You&apos;re using <strong style={{ color: "var(--text)" }}>{info.used}</strong>{info.limit != null ? ` of ${info.limit}` : ""} location slots.
+                Buy more to connect additional Google Business Profiles. Each location is a one-time payment.
+              </p>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "14px 0", padding: "12px 14px", border: "1px solid var(--border)", borderRadius: 12 }}>
+                <span style={{ fontWeight: 700, fontSize: 14 }}>How many locations?</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <button className="btn-mini" style={{ width: 32, height: 32, fontSize: 18, padding: 0 }} disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+                  <span style={{ minWidth: 28, textAlign: "center", fontWeight: 800, fontSize: 18 }}>{qty}</span>
+                  <button className="btn-mini" style={{ width: 32, height: 32, fontSize: 18, padding: 0 }} disabled={qty >= 100} onClick={() => setQty((q) => Math.min(100, q + 1))}>+</button>
+                </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginBottom: 4 }}>
+                <span className="muted">{inr(price)} × {qty} location{qty === 1 ? "" : "s"}</span>
+                <span className="muted">incl. {info.gst_rate}% GST</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontWeight: 800, fontSize: 20, marginBottom: 14 }}>
+                <span>Total</span><span>{inr(total)}</span>
+              </div>
+              {err && <div className="error" style={{ marginBottom: 10 }}>{err}</div>}
+              <button className="btn" style={{ width: "100%", background: "linear-gradient(135deg,#16a34a,#0ea371)", boxShadow: "none" }}
+                disabled={buying} onClick={buy}>
+                {buying ? "Opening payment…" : `Pay ${inr(total)} & add ${qty} location${qty === 1 ? "" : "s"}`}
+              </button>
+              <p className="muted" style={{ fontSize: 11.5, marginTop: 10, textAlign: "center" }}>Secure payment by Razorpay (card / UPI / netbanking). Your limit updates instantly on success.</p>
+            </>
+          )}
+          {err && !info?.configured && <div className="error" style={{ marginTop: 10 }}>{err}</div>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1550,44 +1708,45 @@ const inp: React.CSSProperties = { width: "100%", padding: "10px 12px", border: 
 function GbpConnectBar() {
   const [conn, setConn] = useState<GbpConnection | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(() => { const token = getToken(); if (!token) return; api.gbp.connection(token).then(setConn).catch(() => {}); }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get("gbp_connect");
-    if (p) { setMsg(p === "success" ? "Google Business Profile connected. Click “Sync from Google” to pull your locations and reviews." : `Connection ${p.replace(/_/g, " ")}.`); window.history.replaceState({}, "", window.location.pathname); }
+    if (p) {
+      toast(p === "success"
+        ? "Google Business Profile connected. Click “Sync Profile” to pull your locations & reviews."
+        : `Connection ${p.replace(/_/g, " ")}.`, p === "success" ? "success" : "error");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   }, []);
 
-  async function connect() { const token = getToken(); if (!token) return; setBusy(true); try { const r = await api.gbp.connect(token); window.location.href = r.url; } catch (e) { setMsg((e as ApiError).message); setBusy(false); } }
-  async function disconnect() { const token = getToken(); if (!token || !(await confirmDialog({ message: "Disconnect Google Business Profile?", confirmText: "Disconnect", danger: true }))) return; setBusy(true); try { await api.gbp.disconnect(token); load(); } catch (e) { setMsg((e as ApiError).message); } finally { setBusy(false); } }
+  async function connect() { const token = getToken(); if (!token) return; setBusy(true); try { const r = await api.gbp.connect(token); window.location.href = r.url; } catch (e) { toastError(e as ApiError); setBusy(false); } }
 
   if (!conn) return null;
-  const connected = conn.connected;
-  // Keep the Connect CTA highlighted for EVERYONE until Google is connected, so
-  // the connect instruction stays visible until it's actually done.
-  const highlight = conn.configured && !connected;
+  // Once connected, this whole connect/disconnect row disappears — the dashboard
+  // shows the business data instead. It only shows while NOT connected (or not
+  // configured), to guide the user to link Google.
+  if (conn.connected) return null;
+
+  const highlight = conn.configured;
   return (
     <>
       {highlight && <style>{`@keyframes eydiaPulse{0%,100%{box-shadow:0 0 0 0 rgba(91,107,245,.45)}50%{box-shadow:0 0 0 12px rgba(91,107,245,0)}}`}</style>}
       <div className="panel" data-tour="gbp-connect" style={{
         padding: "12px 16px", marginBottom: 14, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
-        borderLeft: `3px solid ${connected ? "var(--green)" : highlight ? "var(--accent)" : "var(--border)"}`,
+        borderLeft: `3px solid ${highlight ? "var(--accent)" : "var(--border)"}`,
         ...(highlight ? { border: "2px solid var(--accent)", background: "linear-gradient(135deg,#eef0ff,#f7f8ff)", animation: "eydiaPulse 2s infinite" } : {}),
       }}>
-        <span style={{ fontSize: highlight ? 26 : 20 }}>{connected ? "🟢" : "🔗"}</span>
+        <span style={{ fontSize: highlight ? 26 : 20 }}>🔗</span>
         <div style={{ flex: 1, minWidth: 200 }}>
           <strong style={{ fontSize: 14 }}>Google Business Profile</strong>
           <div className="muted" style={{ fontSize: 12.5 }}>
             {!conn.configured ? "Not configured on the server (set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."
-              : connected ? `Connected${conn.last_synced_at ? ` · last synced ${new Date(conn.last_synced_at).toLocaleString()}` : ""}.`
               : "Connect your Google account to sync locations & reviews and post to Google. It's free to connect."}
           </div>
-          {msg && <div className="muted" style={{ fontSize: 12.5, marginTop: 4, color: "var(--green)" }}>{msg}</div>}
         </div>
-        {conn.configured && (connected
-          ? <button className="btn-mini" disabled={busy} onClick={disconnect}>Disconnect</button>
-          : <button data-tour="gbp-connect-btn" className={highlight ? "btn" : "btn-mini"} style={highlight ? { width: "auto", padding: "10px 22px" } : undefined} disabled={busy} onClick={connect}>{busy ? "Redirecting…" : "Connect Google"}</button>)}
+        {conn.configured && <button data-tour="gbp-connect-btn" className={highlight ? "btn" : "btn-mini"} style={highlight ? { width: "auto", padding: "10px 22px" } : undefined} disabled={busy} onClick={connect}>{busy ? "Redirecting…" : "Connect Google"}</button>}
       </div>
     </>
   );

@@ -56,6 +56,8 @@ export default function PricingAdminPage() {
         offer_label: settings.offer_label,
         offer_ends_at: settings.offer_ends_at,
         offer_active: settings.offer_active,
+        location_price: settings.location_price,
+        location_gst_rate: settings.location_gst_rate,
       });
       setSettings(res.settings);
       setNotice("Pricing settings saved.");
@@ -144,6 +146,35 @@ export default function PricingAdminPage() {
             <input type="datetime-local" value={toLocal(settings.offer_ends_at)}
               onChange={(e) => setSetting("offer_ends_at", e.target.value ? new Date(e.target.value).toISOString() : null)} />
           </div>
+        </div>
+      </div>
+
+      {/* Per-location add-on price */}
+      <div className="panel">
+        <h2>Extra location price</h2>
+        <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+          Price of <strong>one</strong> extra Google Business Profile location. When a client&apos;s location slots are full,
+          a <strong>Buy location</strong> button lets them purchase more at this price (online via Razorpay); each purchase raises their location limit.
+          Set <strong>0</strong> to turn off selling extra locations.
+        </p>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="field" style={{ margin: 0 }}>
+            <label>Price per location (₹, incl. GST)</label>
+            <input type="number" min={0} step="1" value={settings.location_price ?? 0}
+              onChange={(e) => setSetting("location_price", Number(e.target.value))}
+              placeholder="499" style={{ width: 160 }} />
+          </div>
+          <div className="field" style={{ margin: 0 }}>
+            <label>GST rate (%)</label>
+            <input type="number" min={0} max={100} value={settings.location_gst_rate ?? 18}
+              onChange={(e) => setSetting("location_gst_rate", Number(e.target.value))}
+              style={{ width: 110 }} />
+          </div>
+          {Number(settings.location_price) > 0 && (
+            <div className="muted" style={{ fontSize: 13, paddingBottom: 8 }}>
+              Example: 3 locations = <strong style={{ color: "var(--text)" }}>₹{(Number(settings.location_price) * 3).toLocaleString("en-IN")}</strong> (incl. GST)
+            </div>
+          )}
         </div>
       </div>
 

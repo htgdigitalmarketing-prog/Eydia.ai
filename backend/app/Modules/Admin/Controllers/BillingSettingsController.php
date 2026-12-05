@@ -33,6 +33,9 @@ class BillingSettingsController extends Controller
             'offer_label' => ['sometimes', 'nullable', 'string', 'max:120'],
             'offer_ends_at' => ['sometimes', 'nullable', 'date'],
             'offer_active' => ['sometimes', 'boolean'],
+            // Price (GST-inclusive) of ONE extra GBP location a client can buy.
+            'location_price' => ['sometimes', 'numeric', 'min:0', 'max:1000000'],
+            'location_gst_rate' => ['sometimes', 'integer', 'min:0', 'max:100'],
         ]);
 
         // Keep only real cycles in the enabled list + discount map.
@@ -61,6 +64,9 @@ class BillingSettingsController extends Controller
             'offer_label' => $s->offer_label,
             'offer_ends_at' => $s->offer_ends_at?->toIso8601String(),
             'offer_active' => (bool) $s->offer_active,
+            // Per-location add-on price (GST-inclusive) + its GST rate.
+            'location_price' => (float) $s->location_price,
+            'location_gst_rate' => (int) $s->location_gst_rate,
             // Every cycle the system supports (so the admin UI can list them all).
             'available_cycles' => collect(BillingCycle::CYCLES)
                 ->map(fn ($c, $k) => ['key' => $k, 'label' => $c['label'], 'months' => $c['months']])

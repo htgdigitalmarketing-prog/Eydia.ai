@@ -530,6 +530,10 @@ export const api = {
     setLocationLimit: (token: string, id: string, location_limit: number | "unlimited" | null) =>
       request<{ message: string; location_limit_override: number | null; location_limit_effective: number | null }>(
         `/admin/companies/${id}/location-limit`, { method: "POST", body: { location_limit }, token }),
+    // Reset a company's connected GBP locations back to 0 (frees all slots).
+    resetLocations: (token: string, id: string) =>
+      request<{ message: string; freed: number; location_limit_effective: number | null }>(
+        `/admin/companies/${id}/reset-locations`, { method: "POST", token }),
     impersonate: (token: string, id: string) =>
       request<{ token: string; user: User; company: string }>(`/admin/companies/${id}/impersonate`, { method: "POST", token }),
     removeCompany: (token: string, id: string) =>
@@ -825,6 +829,18 @@ export const api = {
       request<{ message: string }>(`/gbp/locations/${id}/only`, { method: "POST", token }),
     removeLocation: (token: string, id: string) =>
       request<{ message: string }>(`/gbp/locations/${id}`, { method: "DELETE", token }),
+
+    // Buy extra location slots (one-time Razorpay). info → current price + usage;
+    // orderAddon → create a Razorpay order for N locations; confirmAddon → verify
+    // the payment and raise the tenant's location limit.
+    addonInfo: (token: string) =>
+      request<LocationAddonInfo>("/locations/addon", { token }),
+    orderAddon: (token: string, quantity: number) =>
+      request<{ order_id: string; amount: number; subtotal: number; tax: number; gst_rate: number; currency: string; key_id: string; quantity: number; price: number }>(
+        "/locations/addon/order", { method: "POST", body: { quantity }, token }),
+    confirmAddon: (token: string, body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+      request<{ message: string; limit: number | null; added: number }>(
+        "/locations/addon/confirm", { method: "POST", body, token }),
 
     // Automation control centre (ON/OFF toggles + cadence + QR review-assist).
     // All three are scoped to the ACTIVE location (its own settings + Brand Kit).
@@ -1427,7 +1443,19 @@ export type AdminBillingSettings = {
   offer_label: string | null;
   offer_ends_at: string | null;
   offer_active: boolean;
+  location_price: number;
+  location_gst_rate: number;
   available_cycles: { key: string; label: string; months: number }[];
+};
+
+export type LocationAddonInfo = {
+  configured: boolean;
+  price: number;
+  gst_rate: number;
+  currency: string;
+  limit: number | null;   // null = unlimited
+  used: number;
+  connected: number;
 };
 
 export type AdminCoupon = {

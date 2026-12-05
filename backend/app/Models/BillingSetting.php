@@ -14,6 +14,7 @@ class BillingSetting extends Model
 {
     protected $fillable = [
         'cycle_discounts', 'enabled_cycles', 'offer_label', 'offer_ends_at', 'offer_active',
+        'location_price', 'location_gst_rate',
     ];
 
     protected $casts = [
@@ -21,6 +22,8 @@ class BillingSetting extends Model
         'enabled_cycles' => 'array',
         'offer_ends_at' => 'datetime',
         'offer_active' => 'boolean',
+        'location_price' => 'decimal:2',
+        'location_gst_rate' => 'integer',
     ];
 
     public static function current(): self

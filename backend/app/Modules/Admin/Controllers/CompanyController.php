@@ -149,6 +149,36 @@ class CompanyController extends Controller
     }
 
     /**
+     * Super admin resets a company's CONNECTED GBP locations back to 0 by freeing
+     * every slot (connected + reserved) and hiding all synced locations. The
+     * plan/override limit is untouched — only the "how many are connected" count
+     * drops to 0. reconcile() never auto-connects, so each location reappears in
+     * the client's "Available locations" list with a Connect button, letting them
+     * start fresh and pick which locations to connect.
+     */
+    public function resetLocations(Request $request, string $uuid): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+        $tenant = $this->findTenant($uuid);
+
+        $freed = \App\Models\PlanLocationSlot::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)->count();
+
+        \App\Models\PlanLocationSlot::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)->delete();
+
+        \App\Models\GbpLocation::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)->update(['is_hidden' => true]);
+
+        return $this->ok([
+            'message' => "Locations reset — freed {$freed} slot" . ($freed === 1 ? '' : 's')
+                . '. This company now has 0 connected locations and can connect fresh.',
+            'freed' => $freed,
+            'location_limit_effective' => app(\App\Modules\Gbp\Services\GbpSlotService::class)->limit($tenant->id),
+        ]);
+    }
+
+    /**
      * "View as" — issue a token for a company's owner so a super admin can open
      * that client's dashboard from the admin panel. The admin's own token stays
      * valid (the app keeps it and restores it on exit).

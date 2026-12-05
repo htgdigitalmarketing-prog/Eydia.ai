@@ -2,6 +2,7 @@
 
 use App\Modules\Billing\Controllers\BillingController;
 use App\Modules\Billing\Controllers\CreditController;
+use App\Modules\Billing\Controllers\LocationAddonController;
 use Illuminate\Support\Facades\Route;
 
 // AI credit balance + usage ledger (reachable without an active plan).
@@ -11,6 +12,12 @@ Route::get('/credits', [CreditController::class, 'index']);
 Route::get('/credits/packs', [CreditController::class, 'packs']);
 Route::post('/credits/packs/{uuid}/order', [CreditController::class, 'orderPack']);
 Route::post('/credits/packs/confirm', [CreditController::class, 'confirmPack']);
+
+// Buy extra GBP location slots (one-time Razorpay). Reachable without a plan so a
+// client who is at their location limit can top up and connect more.
+Route::get('/locations/addon', [LocationAddonController::class, 'info']);
+Route::post('/locations/addon/order', [LocationAddonController::class, 'order']);
+Route::post('/locations/addon/confirm', [LocationAddonController::class, 'confirm']);
 
 Route::prefix('billing')->group(function () {
     Route::get('/', [BillingController::class, 'overview']);

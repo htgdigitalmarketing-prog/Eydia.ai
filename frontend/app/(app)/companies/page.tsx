@@ -155,6 +155,19 @@ export default function CompaniesPage() {
     }
   }
 
+  async function resetLocations(c: Company) {
+    const token = getToken();
+    if (!token) return;
+    if (!confirm(`Reset connected GBP locations to 0 for "${c.name}"?\n\nThis frees every location slot so the client starts fresh. Their location LIMIT stays the same — they just reconnect the locations they want. This cannot be undone.`)) return;
+    try {
+      const res = await api.admin.resetLocations(token, c.id);
+      flash(res.message);
+      await load();
+    } catch (err) {
+      setError((err as ApiError).message);
+    }
+  }
+
   async function changePlan(c: Company, planId: string) {
     const token = getToken();
     if (!token) return; // empty planId is valid — it means "— No plan —" (remove plan)
@@ -370,7 +383,8 @@ export default function CompaniesPage() {
                       {c.location_limit_override != null && (
                         <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 999, background: "#eef1ff", color: "var(--accent)" }}>custom</span>
                       )}
-                      <button className="btn-mini" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => changeLocationLimit(c)}>Set</button>
+                      <button className="btn-mini" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => changeLocationLimit(c)}>Set limit</button>
+                      <button className="btn-mini" style={{ padding: "2px 8px", fontSize: 11, color: "#c53030" }} title="Free all slots — reset connected locations to 0" onClick={() => resetLocations(c)}>Reset to 0</button>
                     </div>
                   </td>
                   <td style={{ padding: "12px 14px", fontVariantNumeric: "tabular-nums" }}>
