@@ -370,13 +370,14 @@ class GbpAiService
         $city = $this->cityOf($location);
         $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
 
-        $prompt = "Design a premium, eye-catching SQUARE 1080x1080 social-media marketing post for a {$cat}"
+        $prompt = "Create a premium, professional SQUARE 1080x1080 social-media marketing post in the polished style of a top digital-marketing agency, for a {$cat}"
             . ($city ? " in {$city}" : '') . '. '
-            . "Large, bold headline in the CENTRE, crisp and perfectly spelled: \"{$headline}\". "
-            . 'Modern high-end advertising look: clean layout, strong visual hierarchy, tasteful 3D / flat icons and graphics that match the message, soft depth, professional typography. '
-            . ($colors !== [] ? ('Primary palette: the brand colours ' . implode(' and ', $colors) . '. ') : 'Bold, professional colour palette. ')
-            . 'Keep a clean, simple, low-detail horizontal band across the very TOP and the very BOTTOM with no important content (space is reserved there for a logo and a contact bar). '
-            . 'Do NOT draw any logo, brand name, company name, phone number, website, address or watermark anywhere — leave all of those out entirely.';
+            . "Bold, modern HEADLINE near the top, crisp and perfectly spelled: \"{$headline}\". "
+            . 'Below the headline: an engaging flat/3D vector ILLUSTRATION that matches the message (confident people, a laptop or dashboard, growth charts, upward arrows, social / marketing icons) together with a short list of 3-4 key benefits, each with its own small icon. '
+            . ($colors !== [] ? ('Use the brand colours ' . implode(' and ', $colors) . ' as the main palette, balanced with clean white space. ') : 'Modern, professional colour palette with clean white space. ')
+            . 'Crisp high-quality vector infographic aesthetic, strong visual hierarchy, rich detail in the MIDDLE, balanced and uncluttered. '
+            . 'IMPORTANT: reserve a clean, light, empty area in the TOP-RIGHT corner for a logo, and keep the very BOTTOM strip (about 10% height) completely empty for a contact bar. '
+            . 'Do NOT draw any logo, brand name, company name, phone number, website, email, address or watermark anywhere — leave all of those out entirely.';
 
         $uri = $this->ai->generateImage($prompt);
 
@@ -425,51 +426,61 @@ class GbpAiService
             $priCol = imagecolorallocate($im, $pri[0], $pri[1], $pri[2]);
             $cx = $W / 2;
 
-            // Top: EXACT logo on a clean white rounded chip (so it reads on any
-            // background); falls back to the business name as a wordmark chip.
+            // Top-RIGHT: the EXACT logo, placed directly (no box) so it reads as
+            // a natural part of the design — the AI design reserves a clean light
+            // area there. A transparent-PNG logo blends best. No logo → a small
+            // wordmark of the business name in the top-right.
             $logo = $this->readBrandLogo($brand);
-            $name = trim($location->name ?: ($brand['name'] ?? '') ?: 'Our Business');
-            $chipY = 40;
+            $name = trim($location->name ?: ($brand['name'] ?? '') ?: '');
             $src2 = $logo ? @imagecreatefromstring($logo[0]) : false;
             if ($src2 !== false) {
                 imagealphablending($src2, true);
+                imagesavealpha($src2, true);
                 $lw = imagesx($src2);
                 $lh = imagesy($src2);
-                $scale2 = min(430 / $lw, 100 / $lh, 1.0);
+                $scale2 = min(240 / $lw, 110 / $lh, 1.0);
                 $ldw = (int) ($lw * $scale2);
                 $ldh = (int) ($lh * $scale2);
-                $padX = 34;
-                $padY = 20;
-                $chipW = $ldw + $padX * 2;
-                $chipH = $ldh + $padY * 2;
-                $this->roundedRect($im, (int) ($cx - $chipW / 2), $chipY, (int) ($cx + $chipW / 2), $chipY + $chipH, 22, $white);
-                imagecopyresampled($im, $src2, (int) ($cx - $ldw / 2), $chipY + $padY, 0, 0, $ldw, $ldh, $lw, $lh);
+                imagecopyresampled($im, $src2, $W - 50 - $ldw, 44, 0, 0, $ldw, $ldh, $lw, $lh);
                 imagedestroy($src2);
-            } else {
-                $size = 30;
+            } elseif ($name !== '') {
+                $size = 26;
                 $bbox = imagettfbbox($size, 0, $bold, $name);
                 $tw = $bbox[2] - $bbox[0];
-                $padX = 38;
-                $padY = 22;
-                $chipW = $tw + $padX * 2;
-                $chipH = $size + $padY * 2;
-                $this->roundedRect($im, (int) ($cx - $chipW / 2), $chipY, (int) ($cx + $chipW / 2), $chipY + $chipH, 22, $white);
-                imagettftext($im, $size, 0, (int) ($cx - $tw / 2), $chipY + $padY + $size, $dark, $bold, $name);
+                imagettftext($im, $size, 0, $W - 50 - $tw, 44 + $size + 6, $white, $bold, $name);
             }
 
-            // Bottom: contact bar with the REAL phone / website / email.
-            $contact = array_values(array_filter([
-                trim((string) ($brand['phone'] ?? '')),
-                trim((string) ($brand['website'] ?? '')),
-                trim((string) ($brand['email'] ?? '')),
-            ], fn ($v) => $v !== ''));
-            if ($contact !== []) {
-                $barH = 84;
-                $m = 40;
-                $barTop = $H - $m - $barH;
-                $this->roundedRect($im, $m, $barTop, $W - $m, $barTop + $barH, 20, $priCol);
-                $line = implode('   •   ', $contact);
-                $this->centeredText($im, $bold, 21, $barTop + (int) ($barH / 2) + 8, $white, $line, $cx, $W - $m * 2 - 40);
+            // Bottom: a professional SPLIT contact bar like an agency post —
+            // a brand-colour "CALL US NOW" block and a dark "VISIT OUR WEBSITE"
+            // block, with the REAL phone and website (never an AI guess).
+            $phone = trim((string) ($brand['phone'] ?? ''));
+            $website = trim((string) ($brand['website'] ?? ''));
+            $email = trim((string) ($brand['email'] ?? ''));
+            if ($phone !== '' || $website !== '' || $email !== '') {
+                $barH = 108;
+                $barTop = $H - $barH;
+                $half = (int) ($W / 2);
+                $navy = imagecolorallocate($im, 15, 22, 38);
+                imagefilledrectangle($im, 0, $barTop, $W, $H, $navy);
+                imagefilledrectangle($im, 0, $barTop, $half, $H, $priCol);
+                $labelY = $barTop + 42;
+                $valueY = $barTop + 76;
+                if ($phone !== '') {
+                    imagettftext($im, 14, 0, 58, $labelY, $white, $bold, 'CALL US NOW');
+                    imagettftext($im, 22, 0, 58, $valueY, $white, $bold, $phone);
+                }
+                $rightVal = $website !== '' ? $website : $email;
+                if ($rightVal !== '') {
+                    imagettftext($im, 14, 0, $half + 48, $labelY, $white, $bold, 'VISIT OUR WEBSITE');
+                    // Shrink an over-long URL/email so it stays inside the half.
+                    $vSize = 22;
+                    $vbox = imagettfbbox($vSize, 0, $bold, $rightVal);
+                    while (($vbox[2] - $vbox[0]) > ($half - 96) && $vSize > 13) {
+                        $vSize--;
+                        $vbox = imagettfbbox($vSize, 0, $bold, $rightVal);
+                    }
+                    imagettftext($im, $vSize, 0, $half + 48, $valueY, $white, $bold, $rightVal);
+                }
             }
 
             ob_start();
