@@ -169,8 +169,62 @@ export default function AiInsightsPage() {
             </div>
           </div>
 
+          {/* Image generation cost */}
+          <div className="panel" style={{ marginTop: 18 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0 }}>🖼️ Image generation cost</h2>
+              <span className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>{RANGES.find((r) => r.k === range)?.label}</span>
+            </div>
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 12 }}>
+              <div className="stat">
+                <div className="label">Images generated</div>
+                <div className="value" style={{ fontSize: 24 }}>{num(data.images.count)}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{num(data.images.calls)} generation call(s)</div>
+              </div>
+              <div className="stat">
+                <div className="label">Cost per image (avg)</div>
+                <div className="value" style={{ fontSize: 24 }}>{money(data.images.avg_per_image)}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{usd(data.images.avg_per_image.usd)} each</div>
+              </div>
+              <div className="stat">
+                <div className="label">Total deducted for images</div>
+                <div className="value" style={{ fontSize: 24 }}>{money(data.images.total)}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{usd(data.images.total.usd)}</div>
+              </div>
+            </div>
+
+            {data.images.by_model.length > 0 ? (
+              <div style={{ overflowX: "auto", marginTop: 14 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", fontSize: 12, color: "#667781", background: "#f8fafb", borderBottom: "1px solid #eef1f2" }}>
+                      <th style={{ padding: "10px 14px" }}>Provider</th>
+                      <th style={{ padding: "10px 14px" }}>Image model</th>
+                      <th style={{ padding: "10px 14px", textAlign: "right" }}>Images</th>
+                      <th style={{ padding: "10px 14px", textAlign: "right" }}>Per image</th>
+                      <th style={{ padding: "10px 14px", textAlign: "right" }}>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.images.by_model.map((m, i) => (
+                      <tr key={i} style={{ borderBottom: "1px solid #f4f6f7" }}>
+                        <td style={{ padding: "10px 14px", fontWeight: 600, color: PROVIDER_META[m.provider]?.color }}>{PROVIDER_META[m.provider]?.label ?? m.provider}</td>
+                        <td style={{ padding: "10px 14px", fontFamily: "monospace", fontSize: 12.5 }}>{m.model ?? "—"}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{num(m.images)}</td>
+                        <td style={{ padding: "10px 14px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{money({ usd: m.per_image_usd, inr: m.per_image_inr })}<div className="muted" style={{ fontSize: 11 }}>{usd(m.per_image_usd)}</div></td>
+                        <td style={{ padding: "10px 14px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{money({ usd: m.cost_usd, inr: m.cost_inr })}<div className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{usd(m.cost_usd)}</div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="muted" style={{ fontSize: 12.5, marginTop: 12 }}>No images generated in this range yet. OpenAI gpt-image-1 / DALL·E and Gemini image costs will appear here per image.</p>
+            )}
+          </div>
+
           {/* Per-model table */}
-          <div className="panel" style={{ padding: 0, overflowX: "auto" }}>
+          <div className="panel" style={{ marginTop: 18, padding: 0, overflowX: "auto" }}>
             <div style={{ padding: "16px 16px 0" }}><h2 style={{ margin: 0 }}>Spend by model</h2></div>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640, marginTop: 10 }}>
               <thead>

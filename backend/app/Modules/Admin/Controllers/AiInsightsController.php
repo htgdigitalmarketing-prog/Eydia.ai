@@ -49,6 +49,54 @@ class AiInsightsController extends Controller
             ->map(fn ($r) => $this->row($r))
             ->values();
 
+        // Image-generation spend, broken out so the dashboard can show the cost
+        // per image and the total deducted for images specifically. An image row
+        // is any usage with images > 0 (operation is 'image').
+        $imgScoped = fn () => $scoped()->where('images', '>', 0);
+
+        $imgTotals = $imgScoped()
+            ->selectRaw('COALESCE(SUM(images),0) as images, COUNT(*) as calls, COALESCE(SUM(cost_micros),0) as cost')
+            ->first();
+
+        $imgImages = (int) ($imgTotals->images ?? 0);
+        $imgCostMicros = (int) ($imgTotals->cost ?? 0);
+        $imgRate = (float) config('ai_pricing.usd_to_inr', 88);
+        $perImageUsd = $imgImages > 0 ? ($imgCostMicros / 1_000_000) / $imgImages : 0.0;
+
+        $imgByModel = $imgScoped()
+            ->selectRaw('provider, model, COUNT(*) as calls, COALESCE(SUM(images),0) as images, COALESCE(SUM(cost_micros),0) as cost')
+            ->groupBy('provider', 'model')
+            ->orderByDesc('cost')
+            ->get()
+            ->map(function ($r) use ($imgRate) {
+                $images = (int) $r->images;
+                $cost = (int) $r->cost;
+                $perImg = $images > 0 ? ($cost / 1_000_000) / $images : 0.0;
+
+                return [
+                    'provider' => $r->provider,
+                    'model' => $r->model ?? null,
+                    'calls' => (int) $r->calls,
+                    'images' => $images,
+                    'cost_usd' => round($cost / 1_000_000, 4),
+                    'cost_inr' => round(($cost / 1_000_000) * $imgRate, 2),
+                    'per_image_usd' => round($perImg, 4),
+                    'per_image_inr' => round($perImg * $imgRate, 2),
+                ];
+            })
+            ->values();
+
+        $images = [
+            'count' => $imgImages,
+            'calls' => (int) ($imgTotals->calls ?? 0),
+            'total' => $this->money($imgCostMicros, $imgRate),
+            'avg_per_image' => [
+                'usd' => round($perImageUsd, 4),
+                'inr' => round($perImageUsd * $imgRate, 2),
+            ],
+            'by_model' => $imgByModel,
+        ];
+
         // Daily trend (last 30 days) for a small chart.
         $daily = AiUsageLog::where('created_at', '>=', now()->subDays(29)->startOfDay())
             ->selectRaw('DATE(created_at) as d, COALESCE(SUM(cost_micros),0) as cost')
@@ -108,6 +156,7 @@ class AiInsightsController extends Controller
             ],
             'by_provider' => $byProvider,
             'by_model' => $byModel,
+            'images' => $images,
             'daily' => $series,
             'active_provider' => $settings->activeProvider(),
             'providers' => $providers,

@@ -327,15 +327,10 @@ class GbpAiService
     {
         $this->imageError = null;
 
-        // Compose the branded graphic ourselves (GD) so the EXACT logo, business
-        // name and contact details from THIS location's brand kit are used and
-        // the text is always correct — AI image models garble logos and text.
-        $composed = $this->composeBrandedImage($location, $headline, $brand);
-        if ($composed !== null) {
-            return $this->storeDataUri($composed);
-        }
-
-        // Fallback: ask the AI image model (only if GD/compositing is unavailable).
+        // Build a professional, agency-style art-direction prompt for the AI
+        // image model. Posts should look like a real designed creative, so we
+        // ask the AI model FIRST and only fall back to a locally-composed
+        // graphic when no AI image engine is available.
         $name = $location->name ?: 'our business';
         $cat = $location->category ? " ({$location->category})" : '';
         $city = $this->cityOf($location);
@@ -353,6 +348,7 @@ class GbpAiService
             . ($contact !== [] ? ('Add a slim footer bar with the contact details: ' . implode('   ', $contact) . '. ') : '')
             . 'Make all text perfectly spelled and legible. Instagram / Facebook post aesthetic. No watermark.';
 
+        // Pass the brand logo as an image-to-image reference when the kit has one.
         $refBytes = $refMime = null;
         $logo = $this->readBrandLogo($brand);
         if ($logo) {
@@ -360,14 +356,36 @@ class GbpAiService
             $prompt .= ' Use the provided logo image as the brand logo in the design — keep it intact and undistorted.';
         }
 
+        // 1) Real AI-designed image first — this is the professional creative the
+        //    content plan is expected to produce.
         $dataUri = $this->ai->generateImage($prompt, $refBytes, $refMime);
-        if (! $dataUri || ! str_starts_with($dataUri, 'data:')) {
-            $this->imageError = $this->ai->getLastError() ?: 'AI did not return an image.';
 
-            return null;
+        // If the logo reference blocked every engine (image-to-image needs a
+        // Gemini key, and a reference skips the free text-to-image engine), retry
+        // as a pure text prompt so OpenAI or the free engine can still deliver a
+        // real designed image rather than dropping to the plain graphic.
+        if ((! $dataUri || ! str_starts_with($dataUri, 'data:')) && $refBytes !== null) {
+            $dataUri = $this->ai->generateImage($prompt);
         }
 
-        return $this->storeDataUri($dataUri);
+        if ($dataUri && str_starts_with($dataUri, 'data:')) {
+            return $this->storeDataUri($dataUri);
+        }
+
+        $aiError = $this->ai->getLastError();
+
+        // 2) Fallback only: compose a branded graphic locally (GD) with the EXACT
+        //    logo, business name and contact details — always correct text — when
+        //    no AI image engine is available (no key, depleted credits, unverified
+        //    account). This guarantees every post still gets a real image.
+        $composed = $this->composeBrandedImage($location, $headline, $brand);
+        if ($composed !== null) {
+            return $this->storeDataUri($composed);
+        }
+
+        $this->imageError = $aiError ?: 'AI did not return an image.';
+
+        return null;
     }
 
     /**

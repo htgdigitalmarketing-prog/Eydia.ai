@@ -2171,6 +2171,22 @@ export type AiInsights = {
   totals: { range: AiMoney; today: AiMoney; month_to_date: AiMoney; all_time: AiMoney };
   by_provider: AiUsageRow[];
   by_model: AiUsageRow[];
+  images: {
+    count: number;
+    calls: number;
+    total: AiMoney;
+    avg_per_image: AiMoney;
+    by_model: {
+      provider: string;
+      model: string | null;
+      calls: number;
+      images: number;
+      cost_usd: number;
+      cost_inr: number;
+      per_image_usd: number;
+      per_image_inr: number;
+    }[];
+  };
   daily: { date: string; cost_usd: number }[];
   active_provider: string | null;
   providers: Record<string, {
