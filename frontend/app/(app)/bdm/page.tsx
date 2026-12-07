@@ -9,25 +9,25 @@ import { LoadingBlock } from "@/components/Preloader";
 // Where the signup came from → a readable badge.
 const SOURCE_META: Record<string, { label: string; bg: string; fg: string; icon: string }> = {
   HOME: { label: "Home Page", bg: "#eef2ff", fg: "#4338ca", icon: "🏠" },
-  GBP: { label: "Google / GBP", bg: "#fef3c7", fg: "#b45309", icon: "⭐" },
-  WHATSAPP: { label: "WhatsApp", bg: "#dcfce7", fg: "#15803d", icon: "💬" },
+  GBP: { label: "Google / GBP", bg: "#fff7e6", fg: "#b45309", icon: "⭐" },
+  WHATSAPP: { label: "WhatsApp", bg: "#e7f9ee", fg: "#15803d", icon: "💬" },
   OTHER: { label: "Other", bg: "#f1f5f9", fg: "#475569", icon: "🔗" },
 };
 
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  NEW: { label: "New", color: "#2563eb" },
-  CONTACTED: { label: "Contacted", color: "#7c3aed" },
-  FOLLOW_UP: { label: "Follow-up", color: "#d97706" },
-  INTERESTED: { label: "Interested", color: "#0891b2" },
-  CONVERTED: { label: "Converted", color: "#16a34a" },
-  LOST: { label: "Lost", color: "#dc2626" },
+const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
+  NEW: { label: "New", color: "#2563eb", bg: "#eaf1ff" },
+  CONTACTED: { label: "Contacted", color: "#7c3aed", bg: "#f2ebff" },
+  FOLLOW_UP: { label: "Follow-up", color: "#d97706", bg: "#fff4e3" },
+  INTERESTED: { label: "Interested", color: "#0891b2", bg: "#e4f8fb" },
+  CONVERTED: { label: "Converted", color: "#16a34a", bg: "#e7f9ee" },
+  LOST: { label: "Lost", color: "#dc2626", bg: "#fdecec" },
 };
 
 function sourceBadge(source: string) {
   const m = SOURCE_META[source] ?? SOURCE_META.OTHER;
   return (
     <span style={{
-      display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 9px",
+      display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px",
       borderRadius: 999, fontSize: 12, fontWeight: 700, background: m.bg, color: m.fg,
     }}>
       <span>{m.icon}</span>{m.label}
@@ -42,7 +42,13 @@ function fmtDate(iso: string | null): string {
   } catch { return "—"; }
 }
 
-// Build a tel: / wa.me friendly number (digits only, keep leading +).
+function initialsOf(lead: BdmLead): string {
+  const base = (lead.name || lead.email || lead.phone || "?").trim();
+  const parts = base.split(/\s+/).filter(Boolean);
+  const two = parts.length >= 2 ? parts[0][0] + parts[1][0] : base.slice(0, 2);
+  return two.toUpperCase();
+}
+
 function dialHref(phone: string | null): string | null {
   if (!phone) return null;
   const clean = phone.replace(/[^\d+]/g, "");
@@ -57,14 +63,14 @@ function waHref(phone: string | null): string | null {
 export default function BdmLeadsPage() {
   const [data, setData] = useState<BdmLeadsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [source, setSource] = useState("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
 
-  // Notes editor (per-lead)
   const [notesFor, setNotesFor] = useState<BdmLead | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -75,42 +81,35 @@ export default function BdmLeadsPage() {
     setLoading(true);
     api.bdm.leads(token, { source: source || undefined, status: status || undefined, search: search || undefined })
       .then((res) => { setData(res); setError(null); })
-      .catch((err) => setError((err as ApiError).message))
+      .catch((err) => setError(err as ApiError))
       .finally(() => setLoading(false));
   }, [source, status, search]);
 
   useEffect(() => {
-    const t = setTimeout(load, search ? 300 : 0); // debounce the search box
+    const t = setTimeout(load, search ? 300 : 0);
     return () => clearTimeout(t);
   }, [load, search]);
 
   async function changeStatus(lead: BdmLead, next: string) {
     const token = getToken();
     if (!token) return;
+    setBusyId(lead.id);
     try {
       await api.bdm.updateLead(token, lead.id, { status: next });
       setNotice(`${lead.name || "Lead"} → ${STATUS_META[next]?.label ?? next}`);
       load();
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
+    } catch (err) { setError(err as ApiError); }
+    finally { setBusyId(null); }
   }
 
   async function logCall(lead: BdmLead) {
     const token = getToken();
     if (!token) return;
-    try {
-      await api.bdm.markContacted(token, lead.id);
-      load();
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
+    try { await api.bdm.markContacted(token, lead.id); load(); }
+    catch (err) { setError(err as ApiError); }
   }
 
-  function openNotes(lead: BdmLead) {
-    setNotesFor(lead);
-    setNoteDraft(lead.notes ?? "");
-  }
+  function openNotes(lead: BdmLead) { setNotesFor(lead); setNoteDraft(lead.notes ?? ""); }
 
   async function saveNotes(e: React.FormEvent) {
     e.preventDefault();
@@ -121,69 +120,82 @@ export default function BdmLeadsPage() {
       await api.bdm.updateLead(token, notesFor.id, { notes: noteDraft });
       setNotesFor(null);
       load();
-    } catch (err) {
-      setError((err as ApiError).message);
-    } finally {
-      setSavingNote(false);
-    }
+    } catch (err) { setError(err as ApiError); }
+    finally { setSavingNote(false); }
   }
 
   const stats = data?.stats;
+  const notFound = error?.status === 404;
 
   return (
     <div>
       <PageHeader
         title="Leads"
         subtitle="All marketing sign-ups from Home, Google (GBP) and WhatsApp — call and update each lead's status."
-        action={<button className="btn" onClick={load} style={{ padding: "8px 16px" }}>↻ Refresh</button>}
+        action={<button className="btn" onClick={load} style={{ padding: "9px 18px" }}>↻ Refresh</button>}
       />
 
-      {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && (
+        notFound ? (
+          <div className="panel" style={{ padding: "14px 16px", marginBottom: 16, background: "#fff7e6", borderColor: "#f5d99b", color: "#92600a" }}>
+            <strong>Lead desk is almost ready.</strong> The backend for this page isn&apos;t live yet — run the latest
+            deploy (<code>git pull</code> + <code>deploy.sh</code>) so the leads API and database table are created.
+          </div>
+        ) : (
+          <div className="error" style={{ marginBottom: 16 }}>{error.message}</div>
+        )
+      )}
       {notice && (
-        <div className="panel" style={{ background: "#e7f7ef", borderColor: "#b6e6cd", color: "#0a7d47", padding: "8px 14px", fontSize: 13, marginBottom: 12 }}>
-          {notice}
+        <div className="panel" style={{ background: "#e7f9ee", borderColor: "#b6e6cd", color: "#0a7d47", padding: "9px 14px", fontSize: 13.5, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
+          <span>✓</span>{notice}
         </div>
       )}
 
       {/* Stat cards */}
       {stats && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 18 }}>
-          <StatCard label="Total leads" value={stats.total} icon="🎯" />
-          <StatCard label="New" value={stats.new} icon="🆕" color="#2563eb" />
-          <StatCard label="Converted" value={stats.converted} icon="✅" color="#16a34a" />
-          <StatCard label="From Home" value={stats.by_source.HOME ?? 0} icon="🏠" />
-          <StatCard label="From GBP" value={stats.by_source.GBP ?? 0} icon="⭐" />
-          <StatCard label="From WhatsApp" value={stats.by_source.WHATSAPP ?? 0} icon="💬" />
+        <div className="stat-cards">
+          <Stat label="Total leads" value={stats.total} icon="🎯" bg="linear-gradient(135deg,#7b2ff7,#3b5be0)" />
+          <Stat label="New" value={stats.new} icon="🆕" bg="linear-gradient(135deg,#3b82f6,#2563eb)" />
+          <Stat label="Converted" value={stats.converted} icon="✅" bg="linear-gradient(135deg,#22c55e,#15803d)" />
+          <Stat label="From Home" value={stats.by_source.HOME ?? 0} icon="🏠" bg="linear-gradient(135deg,#6366f1,#4338ca)" />
+          <Stat label="From GBP" value={stats.by_source.GBP ?? 0} icon="⭐" bg="linear-gradient(135deg,#f59e0b,#d97706)" />
+          <Stat label="From WhatsApp" value={stats.by_source.WHATSAPP ?? 0} icon="💬" bg="linear-gradient(135deg,#34d399,#059669)" />
         </div>
       )}
 
-      {/* Filters */}
-      <div className="card" style={{ padding: 14, marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
-        <div className="field" style={{ margin: 0, flex: "1 1 200px" }}>
-          <label>Search</label>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, phone or email…" />
+      {/* Status pills (quick filter) */}
+      {data && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+          <StatusPill active={status === ""} onClick={() => setStatus("")} label="All" count={stats?.total} color="var(--accent)" bg="#eef0ff" />
+          {data.statuses.map((s) => (
+            <StatusPill key={s} active={status === s} onClick={() => setStatus(status === s ? "" : s)}
+              label={STATUS_META[s]?.label ?? s} count={stats?.by_status[s]} color={STATUS_META[s]?.color ?? "#475569"} bg={STATUS_META[s]?.bg ?? "#f1f5f9"} />
+          ))}
         </div>
-        <div className="field" style={{ margin: 0, minWidth: 150 }}>
-          <label>Source</label>
+      )}
+
+      {/* Search + source filter */}
+      <div className="panel" style={{ padding: 14, marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
+        <div className="field" style={{ margin: 0, flex: "1 1 220px" }}>
+          <label>Search</label>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Name, phone or email…" />
+        </div>
+        <div className="field" style={{ margin: 0, minWidth: 170 }}>
+          <label>Came from</label>
           <select value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">All pages</option>
             {(data?.sources ?? []).map((s) => <option key={s} value={s}>{SOURCE_META[s]?.label ?? s}</option>)}
-          </select>
-        </div>
-        <div className="field" style={{ margin: 0, minWidth: 150 }}>
-          <label>Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
-            {(data?.statuses ?? []).map((s) => <option key={s} value={s}>{STATUS_META[s]?.label ?? s}</option>)}
           </select>
         </div>
       </div>
 
       {loading && !data ? (
         <LoadingBlock label="Loading leads…" />
-      ) : !data || data.leads.length === 0 ? (
-        <div className="card" style={{ padding: 40, textAlign: "center", color: "var(--muted)" }}>
-          No leads yet. New sign-ups from your marketing pages will appear here.
+      ) : notFound ? null : !data || data.leads.length === 0 ? (
+        <div className="panel" style={{ padding: "48px 24px", textAlign: "center" }}>
+          <div style={{ fontSize: 44, marginBottom: 10 }}>🎯</div>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>No leads yet</div>
+          <div className="muted" style={{ fontSize: 14 }}>New sign-ups from your marketing pages will land here automatically.</div>
         </div>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>
@@ -191,6 +203,7 @@ export default function BdmLeadsPage() {
             <LeadCard
               key={lead.id}
               lead={lead}
+              busy={busyId === lead.id}
               onCall={() => logCall(lead)}
               onStatus={(s) => changeStatus(lead, s)}
               onNotes={() => openNotes(lead)}
@@ -203,16 +216,16 @@ export default function BdmLeadsPage() {
       {notesFor && (
         <div className="msg-info-overlay" onClick={() => setNotesFor(null)}>
           <div className="msg-info-panel" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440, width: "100%" }}>
-            <form onSubmit={saveNotes} style={{ padding: 18 }}>
-              <h3 style={{ margin: "0 0 4px" }}>Notes — {notesFor.name || notesFor.phone || "Lead"}</h3>
-              <p className="muted" style={{ fontSize: 13, margin: "0 0 12px" }}>Record what happened on your call.</p>
+            <form onSubmit={saveNotes} style={{ padding: 20 }}>
+              <h3 style={{ margin: "0 0 4px" }}>📝 Notes — {notesFor.name || notesFor.phone || "Lead"}</h3>
+              <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>Record what happened on your call.</p>
               <div className="field">
                 <textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} rows={5}
                   placeholder="e.g. Spoke to owner — wants a demo next week." style={{ width: "100%" }} />
               </div>
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                <button type="button" className="btn-ghost" onClick={() => setNotesFor(null)}>Cancel</button>
-                <button className="btn" disabled={savingNote}>{savingNote ? "Saving…" : "Save notes"}</button>
+                <button type="button" className="btn-mini" onClick={() => setNotesFor(null)}>Cancel</button>
+                <button className="btn" disabled={savingNote} style={{ padding: "9px 18px" }}>{savingNote ? "Saving…" : "Save notes"}</button>
               </div>
             </form>
           </div>
@@ -222,70 +235,96 @@ export default function BdmLeadsPage() {
   );
 }
 
-function StatCard({ label, value, icon, color }: { label: string; value: number; icon: string; color?: string }) {
+function Stat({ label, value, icon, bg }: { label: string; value: React.ReactNode; icon: string; bg: string }) {
   return (
-    <div className="card" style={{ padding: "14px 16px" }}>
-      <div style={{ fontSize: 13, color: "var(--muted)", display: "flex", alignItems: "center", gap: 6 }}>
-        <span>{icon}</span>{label}
-      </div>
-      <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4, color: color ?? "var(--text)" }}>{value}</div>
+    <div className="stat-card">
+      <div className="ic" style={{ background: bg, color: "#fff" }}>{icon}</div>
+      <div><div className="sc-label">{label}</div><div className="sc-value">{value}</div></div>
     </div>
   );
 }
 
-function LeadCard({ lead, onCall, onStatus, onNotes }: {
+function StatusPill({ active, onClick, label, count, color, bg }: {
+  active: boolean; onClick: () => void; label: string; count?: number; color: string; bg: string;
+}) {
+  return (
+    <button onClick={onClick} style={{
+      display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 13px", borderRadius: 999,
+      fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "all .15s",
+      border: `1.5px solid ${active ? color : "var(--border)"}`,
+      background: active ? bg : "var(--card)", color: active ? color : "var(--muted)",
+    }}>
+      {label}
+      {typeof count === "number" && (
+        <span style={{ fontSize: 11, fontWeight: 800, padding: "1px 7px", borderRadius: 999, background: active ? color : "var(--border)", color: active ? "#fff" : "var(--muted)" }}>{count}</span>
+      )}
+    </button>
+  );
+}
+
+function LeadCard({ lead, busy, onCall, onStatus, onNotes }: {
   lead: BdmLead;
+  busy: boolean;
   onCall: () => void;
   onStatus: (s: string) => void;
   onNotes: () => void;
 }) {
   const tel = dialHref(lead.phone);
   const wa = waHref(lead.phone);
-  const statusColor = STATUS_META[lead.status]?.color ?? "var(--text)";
+  const sm = STATUS_META[lead.status] ?? { color: "var(--text)", bg: "#f1f5f9", label: lead.status };
 
   return (
-    <div className="card" style={{ padding: 16 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", justifyContent: "space-between" }}>
-        {/* Left: who + where from */}
-        <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 16 }}>{lead.name || "Unnamed lead"}</strong>
-            {sourceBadge(lead.source)}
-          </div>
-          <div style={{ marginTop: 6, fontSize: 14, color: "var(--text)" }}>
-            {lead.phone ? <span style={{ fontWeight: 600 }}>📞 {lead.phone}</span> : <span className="muted">No phone</span>}
-            {lead.email && <span className="muted" style={{ marginLeft: 12 }}>✉ {lead.email}</span>}
-          </div>
-          <div className="muted" style={{ fontSize: 12.5, marginTop: 6 }}>
-            Signed up {fmtDate(lead.created_at)}
-            {lead.last_contacted_at && <> · Last called {fmtDate(lead.last_contacted_at)}</>}
-          </div>
-          {lead.notes && (
-            <div style={{ marginTop: 8, fontSize: 13, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: "8px 10px", whiteSpace: "pre-wrap" }}>
-              {lead.notes}
+    <div className="panel" style={{ padding: 0, marginBottom: 0, overflow: "hidden", borderLeft: `4px solid ${sm.color}` }}>
+      <div style={{ padding: 16, display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start", justifyContent: "space-between" }}>
+        {/* Left: avatar + who + where from */}
+        <div style={{ display: "flex", gap: 12, minWidth: 0, flex: "1 1 240px" }}>
+          <div style={{
+            width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: "grid", placeItems: "center",
+            background: "var(--brand-grad)", color: "#fff", fontWeight: 800, fontSize: 16,
+          }}>{initialsOf(lead)}</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 16 }}>{lead.name || "Unnamed lead"}</strong>
+              {sourceBadge(lead.source)}
             </div>
-          )}
+            <div style={{ marginTop: 5, fontSize: 14, display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>
+              {lead.phone ? <span style={{ fontWeight: 600 }}>📞 {lead.phone}</span> : <span className="muted">No phone</span>}
+              {lead.email && <span className="muted">✉ {lead.email}</span>}
+            </div>
+            <div className="muted" style={{ fontSize: 12.5, marginTop: 5 }}>
+              Signed up {fmtDate(lead.created_at)}
+              {lead.last_contacted_at && <> · 📞 Last called {fmtDate(lead.last_contacted_at)}</>}
+            </div>
+            {lead.notes && (
+              <div style={{ marginTop: 9, fontSize: 13, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 10, padding: "8px 11px", whiteSpace: "pre-wrap" }}>
+                📝 {lead.notes}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right: actions */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "stretch", minWidth: 180 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "stretch", minWidth: 190, flex: "0 1 auto" }}>
           <div style={{ display: "flex", gap: 8 }}>
             {tel ? (
-              <a className="btn" href={tel} onClick={onCall} style={{ flex: 1, textAlign: "center", padding: "9px 10px", textDecoration: "none" }}>📞 Call</a>
+              <a className="btn" href={tel} onClick={onCall} style={{ flex: 1, textAlign: "center", padding: "9px 10px", textDecoration: "none", fontSize: 14 }}>📞 Call</a>
             ) : (
               <button className="btn" disabled style={{ flex: 1, opacity: .5 }}>No number</button>
             )}
             {wa && (
-              <a className="btn-ghost" href={wa} target="_blank" rel="noopener noreferrer" onClick={onCall}
-                style={{ flex: 1, textAlign: "center", padding: "9px 10px", textDecoration: "none" }}>💬 WhatsApp</a>
+              <a className="btn-mini" href={wa} target="_blank" rel="noopener noreferrer" onClick={onCall}
+                style={{ flex: 1, textAlign: "center", padding: "9px 10px", textDecoration: "none", background: "#e7f9ee", color: "#15803d", borderColor: "#b6e6cd" }}>💬 WhatsApp</a>
             )}
           </div>
-          <label style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Status</label>
-          <select value={lead.status} onChange={(e) => onStatus(e.target.value)}
-            style={{ padding: "8px 10px", borderRadius: 8, border: `1.5px solid ${statusColor}`, color: statusColor, fontWeight: 700 }}>
-            {Object.keys(STATUS_META).map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
-          </select>
-          <button className="btn-ghost" onClick={onNotes} style={{ padding: "7px 10px", fontSize: 13 }}>📝 {lead.notes ? "Edit notes" : "Add notes"}</button>
+          <div style={{ position: "relative" }}>
+            <select value={lead.status} disabled={busy} onChange={(e) => onStatus(e.target.value)}
+              aria-label="Lead status"
+              style={{ width: "100%", padding: "9px 12px", borderRadius: 10, border: `1.5px solid ${sm.color}`, background: sm.bg, color: sm.color, fontWeight: 700, cursor: "pointer", appearance: "none", WebkitAppearance: "none" }}>
+              {Object.keys(STATUS_META).map((s) => <option key={s} value={s} style={{ color: "var(--text)", background: "var(--card)" }}>{STATUS_META[s].label}</option>)}
+            </select>
+            <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: sm.color, fontSize: 11 }}>▼</span>
+          </div>
+          <button className="btn-mini" onClick={onNotes} style={{ padding: "8px 10px", fontSize: 13 }}>📝 {lead.notes ? "Edit notes" : "Add notes"}</button>
         </div>
       </div>
     </div>

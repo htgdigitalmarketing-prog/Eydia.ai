@@ -98,7 +98,7 @@ export default function BdmTeamPage() {
   }
 
   if (!me.is_super_admin) {
-    return <div className="card" style={{ padding: 30, textAlign: "center" }}>This page is for the platform admin only.</div>;
+    return <div className="panel" style={{ padding: 30, textAlign: "center" }}>This page is for the platform admin only.</div>;
   }
 
   return (
@@ -117,7 +117,7 @@ export default function BdmTeamPage() {
       )}
 
       {showAdd && (
-        <div className="card" style={{ padding: 18, marginBottom: 16 }}>
+        <div className="panel" style={{ padding: 18, marginBottom: 16 }}>
           <form onSubmit={addBdm}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <div className="field"><label>Name</label>
@@ -139,13 +139,13 @@ export default function BdmTeamPage() {
       {loading ? (
         <LoadingBlock label="Loading BDM team…" />
       ) : bdms.length === 0 ? (
-        <div className="card" style={{ padding: 40, textAlign: "center", color: "var(--muted)" }}>
+        <div className="panel" style={{ padding: 40, textAlign: "center", color: "var(--muted)" }}>
           No BDMs yet. Click “+ Add BDM” to create the first login.
         </div>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>
           {bdms.map((b) => (
-            <div key={b.id} className="card" style={{ padding: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+            <div key={b.id} className="panel" style={{ padding: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <strong style={{ fontSize: 16 }}>{b.name}</strong>
@@ -163,8 +163,8 @@ export default function BdmTeamPage() {
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
-                <button className="btn-ghost" onClick={() => openEdit(b)} style={{ padding: "7px 14px" }}>Edit</button>
-                <button className="btn-ghost" onClick={() => removeBdm(b)} style={{ padding: "7px 14px", color: "#b91c1c" }}>Remove</button>
+                <button className="btn-mini" onClick={() => openEdit(b)} style={{ padding: "7px 14px" }}>Edit</button>
+                <button className="btn-mini danger" onClick={() => removeBdm(b)} style={{ padding: "7px 14px" }}>Remove</button>
               </div>
             </div>
           ))}
@@ -190,7 +190,7 @@ export default function BdmTeamPage() {
               <div className="field"><label>New password (leave blank to keep)</label>
                 <input value={editForm.password} onChange={(e) => setEditForm({ ...editForm, password: e.target.value })} placeholder="••••••••" /></div>
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 6 }}>
-                <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+                <button type="button" className="btn-mini" onClick={() => setEditing(null)}>Cancel</button>
                 <button className="btn" disabled={savingEdit}>{savingEdit ? "Saving…" : "Save changes"}</button>
               </div>
             </form>
