@@ -288,6 +288,36 @@ class AiReplyService
     }
 
     /**
+     * Live-test a provider's IMAGE engine directly (OpenAI or Gemini), bypassing
+     * the free fallback, so the admin sees exactly whether their paid image model
+     * works and, if not, the provider's real error (wrong model id, org not
+     * verified, no image access, no credits…).
+     */
+    public function testImageProvider(string $provider): array
+    {
+        if (! in_array($provider, ['gemini', 'openai'], true)) {
+            return ['ok' => false, 'message' => ucfirst($provider) . ' cannot generate images — only Gemini and OpenAI can.'];
+        }
+        if (! $this->keyFor($provider)) {
+            return ['ok' => false, 'message' => "No API key set for {$provider}. Add it above and save first."];
+        }
+
+        $this->lastError = null;
+        $prompt = 'A simple test image: one solid blue circle centered on a plain white background. No text.';
+        try {
+            $img = $provider === 'openai' ? $this->callOpenAIImage($prompt) : $this->callGeminiImage($prompt);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        $model = $provider === 'openai' ? $this->settings()->openaiImageModel() : $this->settings()->geminiImageModel();
+
+        return ($img && (str_starts_with($img, 'data:') || str_starts_with($img, 'http')))
+            ? ['ok' => true, 'model' => $model]
+            : ['ok' => false, 'message' => $this->getLastError() ?: 'No image returned — check the image model id and that your OpenAI account has image generation access.'];
+    }
+
+    /**
      * Is image generation available? Always true: besides Gemini/OpenAI (paid,
      * keyed) we have a free, no-key fallback engine, so AI Studio can always
      * produce a real image.

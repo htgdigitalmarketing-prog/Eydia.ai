@@ -31,7 +31,9 @@ class AiSettingsController extends Controller
             'gemini_image_model' => ['sometimes', 'nullable', 'string', 'max:100'],
             'anthropic_model' => ['sometimes', 'nullable', 'string', 'max:100'],
             'openai_model' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'openai_image_model' => ['sometimes', 'nullable', Rule::in(AiSetting::OPENAI_IMAGE_MODELS)],
+            // Free text — any OpenAI image model id the account supports (new
+            // models like gpt-image-2.* appear faster than a fixed list).
+            'openai_image_model' => ['sometimes', 'nullable', 'string', 'max:100'],
             // Keys are optional — only overwrite when a non-empty, non-masked value is sent.
             'gemini_api_key' => ['sometimes', 'nullable', 'string', 'max:500'],
             'anthropic_api_key' => ['sometimes', 'nullable', 'string', 'max:500'],
@@ -97,6 +99,16 @@ class AiSettingsController extends Controller
         ]);
 
         return $this->ok(['result' => $ai->testProvider($data['provider'])]);
+    }
+
+    /** Live-test a provider's IMAGE engine (OpenAI / Gemini), bypassing free fallback. */
+    public function testImage(Request $request, AiReplyService $ai): JsonResponse
+    {
+        $data = $request->validate([
+            'provider' => ['required', Rule::in(AiSetting::PROVIDERS)],
+        ]);
+
+        return $this->ok(['result' => $ai->testImageProvider($data['provider'])]);
     }
 
     /** Whether a submitted key is a real new value (not empty, not the masked dots). */

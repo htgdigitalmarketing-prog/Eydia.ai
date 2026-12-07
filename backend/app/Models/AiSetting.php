@@ -90,8 +90,12 @@ class AiSetting extends Model
         return $override ?: (config('services.openai.image_model') ?: 'gpt-image-1');
     }
 
-    /** Allowed OpenAI image models the admin may choose in Settings. */
-    public const OPENAI_IMAGE_MODELS = ['gpt-image-1', 'dall-e-3', 'dall-e-2'];
+    /**
+     * Suggested OpenAI image models for the Settings dropdown. The field accepts
+     * any model id (free text) because OpenAI keeps releasing new ones (e.g.
+     * gpt-image-2.*), and an account may only have access to specific models.
+     */
+    public const OPENAI_IMAGE_MODELS = ['gpt-image-1', 'gpt-image-2.6-sunburst', 'dall-e-3', 'dall-e-2'];
 
     /** The forced single provider when active, else null (auto-detect from keys). */
     public function activeProvider(): ?string

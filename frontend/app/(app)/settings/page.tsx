@@ -275,6 +275,7 @@ function AiProviderCard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [testingImg, setTestingImg] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -329,6 +330,18 @@ function AiProviderCard() {
         : { ok: false, text: `✗ ${result.message ?? "Test failed."}` });
     } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); }
     finally { setTesting(false); }
+  }
+
+  async function testImg() {
+    const token = getToken(); if (!token) return;
+    setTestingImg(true); setMsg(null);
+    try {
+      const { result } = await api.admin.testAiImage(token, active);
+      setMsg(result.ok
+        ? { ok: true, text: `✓ ${PROVIDERS.find((p) => p.k === active)?.label} image generation works (${result.model}). Your posts will now use real AI images.` }
+        : { ok: false, text: `✗ Image test: ${result.message ?? "failed."}` });
+    } catch (e) { setMsg({ ok: false, text: (e as ApiError).message }); }
+    finally { setTestingImg(false); }
   }
 
   if (loading || !ai) return null;
@@ -402,13 +415,15 @@ function AiProviderCard() {
       {active === "openai" && (
         <div className="field">
           <label>Image model <span className="muted" style={{ fontWeight: 400 }}>(for AI Studio &amp; post photos)</span></label>
-          <select value={openaiImageModel || (ai.openai_image_model ?? "gpt-image-1")} onChange={(e) => setOpenaiImageModel(e.target.value)}>
+          <input list="openai-image-models" value={openaiImageModel} onChange={(e) => setOpenaiImageModel(e.target.value)}
+            placeholder={ai.openai_image_model ?? "gpt-image-1"} />
+          <datalist id="openai-image-models">
             {(ai.openai_image_models ?? ["gpt-image-1", "dall-e-3", "dall-e-2"]).map((m) => (
-              <option key={m} value={m}>{m}</option>
+              <option key={m} value={m} />
             ))}
-          </select>
+          </datalist>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
-            <strong>gpt-image-1</strong> needs OpenAI organization verification. If your images fail, switch to <strong>dall-e-3</strong> — it works on any funded account and keeps your images generating.
+            Type the exact image model your OpenAI account has (see platform.openai.com → Images). Examples: <code>gpt-image-1</code>, <code>gpt-image-2.6-sunburst</code>, <code>dall-e-3</code>. <strong>gpt-image-1</strong> needs org verification — if images fail, use the model shown in your OpenAI Images playground, or <strong>dall-e-3</strong>. Then hit <strong>Test image</strong> below.
           </div>
         </div>
       )}
@@ -422,6 +437,11 @@ function AiProviderCard() {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className="btn" type="button" onClick={save} disabled={saving} style={{ width: "auto", padding: "11px 22px" }}>{saving ? "Saving…" : "Save & activate"}</button>
         <button className="btn-mini" type="button" onClick={test} disabled={testing}>{testing ? "Testing…" : "Test connection"}</button>
+        {(active === "openai" || active === "gemini") && (
+          <button className="btn-mini" type="button" onClick={testImg} disabled={testingImg} title="Generate a tiny test image to confirm image generation works">
+            {testingImg ? "Testing image…" : "🖼️ Test image"}
+          </button>
+        )}
       </div>
       <p className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
         Keys are stored encrypted and never shown again. When no provider is active, the app falls back to the keys in the server .env.

@@ -629,6 +629,9 @@ export const api = {
     testAiProvider: (token: string, provider: string) =>
       request<{ result: { ok: boolean; message?: string; sample?: string; model?: string } }>(
         "/admin/ai-settings/test", { method: "POST", body: { provider }, token }),
+    testAiImage: (token: string, provider: string) =>
+      request<{ result: { ok: boolean; message?: string; model?: string } }>(
+        "/admin/ai-settings/test-image", { method: "POST", body: { provider }, token }),
 
     creditPacks: (token: string) => request<{ packs: AdminCreditPack[] }>("/admin/credit-packs", { token }),
     createCreditPack: (token: string, body: CreditPackInput) =>
