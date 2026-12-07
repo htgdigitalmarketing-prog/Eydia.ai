@@ -327,15 +327,27 @@ class GbpAiService
     {
         $this->imageError = null;
 
-        // Generate a premium, TEXT-FREE and LOGO-FREE background image from the
-        // best engine available (OpenAI / Gemini when keyed, else the free
-        // engine). We deliberately never let the AI draw the logo or the text:
-        // image models invent a fake logo and garble contact details, so the
-        // EXACT uploaded brand logo, the headline and the real phone / website
-        // are composited on top by composeBrandedImage() — always correct and
-        // pixel-perfect, never an AI guess.
-        $bgBytes = $this->aiSceneBytes($location, $headline, $brand);
+        // 1) BEST LOOK + CORRECT BRANDING. Ask a paid model (OpenAI / Gemini) for
+        //    a full, premium designed poster — headline and graphics — but tell it
+        //    NOT to draw any logo or contact details (image models invent fake
+        //    logos and garble phone/website). Then we STAMP the EXACT uploaded
+        //    logo on top and a contact bar with the real phone/website, so the
+        //    design looks agency-made while the branding stays pixel-perfect.
+        if ($this->ai->hasImageKey()) {
+            $designBytes = $this->aiDesignBytes($location, $headline, $brand);
+            if ($designBytes !== null) {
+                $stamped = $this->stampBrand($location, $brand, $designBytes);
+                if ($stamped !== null) {
+                    return $this->storeDataUri($stamped);
+                }
+            }
+        }
 
+        // 2) FALLBACK (no paid key, or the paid design failed). Generate a clean
+        //    text-free background from whatever engine is available (incl. the
+        //    free one) and lay the exact logo, headline and contact over a white
+        //    info panel — correct branding guaranteed, no garbled AI text.
+        $bgBytes = $this->aiSceneBytes($location, $headline, $brand);
         $composed = $this->composeBrandedImage($location, $headline, $brand, $bgBytes);
         if ($composed !== null) {
             return $this->storeDataUri($composed);
@@ -344,6 +356,133 @@ class GbpAiService
         $this->imageError = $this->ai->getLastError() ?: 'AI did not return an image.';
 
         return null;
+    }
+
+    /**
+     * A full, premium AI-designed marketing poster (headline + graphics) as raw
+     * bytes, deliberately WITHOUT any logo or contact text — those are stamped on
+     * afterwards with the exact brand assets. Returns null when no image engine
+     * produced a design.
+     */
+    private function aiDesignBytes(GbpLocation $location, string $headline, array $brand = []): ?string
+    {
+        $cat = $location->category ?: 'business';
+        $city = $this->cityOf($location);
+        $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
+
+        $prompt = "Design a premium, eye-catching SQUARE 1080x1080 social-media marketing post for a {$cat}"
+            . ($city ? " in {$city}" : '') . '. '
+            . "Large, bold headline in the CENTRE, crisp and perfectly spelled: \"{$headline}\". "
+            . 'Modern high-end advertising look: clean layout, strong visual hierarchy, tasteful 3D / flat icons and graphics that match the message, soft depth, professional typography. '
+            . ($colors !== [] ? ('Primary palette: the brand colours ' . implode(' and ', $colors) . '. ') : 'Bold, professional colour palette. ')
+            . 'Keep a clean, simple, low-detail horizontal band across the very TOP and the very BOTTOM with no important content (space is reserved there for a logo and a contact bar). '
+            . 'Do NOT draw any logo, brand name, company name, phone number, website, address or watermark anywhere — leave all of those out entirely.';
+
+        $uri = $this->ai->generateImage($prompt);
+
+        return $uri ? $this->imageUriToBytes($uri) : null;
+    }
+
+    /**
+     * Stamp the EXACT brand logo (top) and a contact bar with the real phone /
+     * website / email (bottom) onto an AI-designed poster. Returns a PNG data URI
+     * or null when GD/fonts are unavailable or the bytes can't be decoded.
+     *
+     * @param  array<string,mixed>  $brand
+     */
+    private function stampBrand(GbpLocation $location, array $brand, string $bgBytes): ?string
+    {
+        if (! function_exists('imagettftext') || ! function_exists('imagecreatefromstring')) {
+            return null;
+        }
+        $bold = resource_path('fonts/DejaVuSans-Bold.ttf');
+        if (! is_file($bold)) {
+            return null;
+        }
+
+        try {
+            $src = @imagecreatefromstring($bgBytes);
+            if ($src === false) {
+                return null;
+            }
+
+            $W = 1080;
+            $H = 1080;
+            $im = imagecreatetruecolor($W, $H);
+            imagealphablending($im, true);
+            // Cover-fit the AI design onto an exact 1080x1080 canvas.
+            $pw = max(1, imagesx($src));
+            $ph = max(1, imagesy($src));
+            $scale = max($W / $pw, $H / $ph);
+            $dw = (int) ($pw * $scale);
+            $dh = (int) ($ph * $scale);
+            imagecopyresampled($im, $src, (int) (($W - $dw) / 2), (int) (($H - $dh) / 2), 0, 0, $dw, $dh, $pw, $ph);
+            imagedestroy($src);
+
+            $white = imagecolorallocate($im, 255, 255, 255);
+            $dark = imagecolorallocate($im, 23, 28, 42);
+            $pri = $this->hexToRgb($brand['primary_color'] ?? null) ?? [33, 96, 239];
+            $priCol = imagecolorallocate($im, $pri[0], $pri[1], $pri[2]);
+            $cx = $W / 2;
+
+            // Top: EXACT logo on a clean white rounded chip (so it reads on any
+            // background); falls back to the business name as a wordmark chip.
+            $logo = $this->readBrandLogo($brand);
+            $name = trim($location->name ?: ($brand['name'] ?? '') ?: 'Our Business');
+            $chipY = 40;
+            $src2 = $logo ? @imagecreatefromstring($logo[0]) : false;
+            if ($src2 !== false) {
+                imagealphablending($src2, true);
+                $lw = imagesx($src2);
+                $lh = imagesy($src2);
+                $scale2 = min(430 / $lw, 100 / $lh, 1.0);
+                $ldw = (int) ($lw * $scale2);
+                $ldh = (int) ($lh * $scale2);
+                $padX = 34;
+                $padY = 20;
+                $chipW = $ldw + $padX * 2;
+                $chipH = $ldh + $padY * 2;
+                $this->roundedRect($im, (int) ($cx - $chipW / 2), $chipY, (int) ($cx + $chipW / 2), $chipY + $chipH, 22, $white);
+                imagecopyresampled($im, $src2, (int) ($cx - $ldw / 2), $chipY + $padY, 0, 0, $ldw, $ldh, $lw, $lh);
+                imagedestroy($src2);
+            } else {
+                $size = 30;
+                $bbox = imagettfbbox($size, 0, $bold, $name);
+                $tw = $bbox[2] - $bbox[0];
+                $padX = 38;
+                $padY = 22;
+                $chipW = $tw + $padX * 2;
+                $chipH = $size + $padY * 2;
+                $this->roundedRect($im, (int) ($cx - $chipW / 2), $chipY, (int) ($cx + $chipW / 2), $chipY + $chipH, 22, $white);
+                imagettftext($im, $size, 0, (int) ($cx - $tw / 2), $chipY + $padY + $size, $dark, $bold, $name);
+            }
+
+            // Bottom: contact bar with the REAL phone / website / email.
+            $contact = array_values(array_filter([
+                trim((string) ($brand['phone'] ?? '')),
+                trim((string) ($brand['website'] ?? '')),
+                trim((string) ($brand['email'] ?? '')),
+            ], fn ($v) => $v !== ''));
+            if ($contact !== []) {
+                $barH = 84;
+                $m = 40;
+                $barTop = $H - $m - $barH;
+                $this->roundedRect($im, $m, $barTop, $W - $m, $barTop + $barH, 20, $priCol);
+                $line = implode('   •   ', $contact);
+                $this->centeredText($im, $bold, 21, $barTop + (int) ($barH / 2) + 8, $white, $line, $cx, $W - $m * 2 - 40);
+            }
+
+            ob_start();
+            imagepng($im);
+            $png = (string) ob_get_clean();
+            imagedestroy($im);
+
+            return $png !== '' ? 'data:image/png;base64,' . base64_encode($png) : null;
+        } catch (\Throwable $e) {
+            Log::warning('brand stamp failed: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /**
