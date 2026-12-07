@@ -21,6 +21,9 @@ class RegisterRequest extends FormRequest
             'email'        => ['required', 'email', 'max:255', 'unique:users,email'],
             'password'     => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'phone'        => ['nullable', 'string', 'max:32'],
+            // Marketing page this signup entered from (HOME / GBP / WHATSAPP);
+            // logs a platform lead for BDM follow-up.
+            'source'       => ['sometimes', 'nullable', 'string', 'max:16'],
         ];
     }
 }

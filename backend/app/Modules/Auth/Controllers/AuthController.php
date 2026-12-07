@@ -51,9 +51,16 @@ class AuthController extends Controller
             'phone' => ['required', 'string', 'max:20'],
             'code' => ['required', 'string', 'size:6'],
             'register' => ['sometimes', 'boolean'],
+            // Marketing page the signup entered from (HOME / GBP / WHATSAPP).
+            'source' => ['sometimes', 'nullable', 'string', 'max:16'],
         ]);
 
-        $result = $this->otp->verify($data['phone'], $data['code'], (bool) ($data['register'] ?? false));
+        $result = $this->otp->verify(
+            $data['phone'],
+            $data['code'],
+            (bool) ($data['register'] ?? false),
+            $data['source'] ?? null,
+        );
 
         if ($result === 'no_account') {
             return $this->fail('This mobile number is not linked to any account. Save it on your profile (or sign in with email), then try again.', [], 422);

@@ -45,11 +45,17 @@ class User extends Authenticatable implements JWTSubject
         'two_factor_confirmed_at' => 'datetime',
         'password' => 'hashed',
         'is_super_admin' => 'boolean',
+        'is_bdm' => 'boolean',
     ];
 
     public function isSuperAdmin(): bool
     {
         return $this->is_super_admin === true;
+    }
+
+    public function isBdm(): bool
+    {
+        return $this->is_bdm === true;
     }
 
     // --- JWTSubject ---
@@ -63,6 +69,7 @@ class User extends Authenticatable implements JWTSubject
         return [
             'tenant_id' => $this->tenant_id,
             'is_super_admin' => $this->is_super_admin,
+            'is_bdm' => $this->is_bdm,
         ];
     }
 

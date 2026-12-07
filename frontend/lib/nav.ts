@@ -88,12 +88,20 @@ export const SUPER_ADMIN_NAV: NavItem[] = [
   { label: "Our Clients", href: "/clients", icon: "🏆" },
   { label: "Our Work", href: "/work", icon: "💼" },
   { label: "Payments", href: "/payments", icon: "₹" },
+  { label: "Leads (BDM)", href: "/bdm", icon: "🎯" },
+  { label: "BDM Team", href: "/bdm-team", icon: "🧑‍💼" },
   { label: "Settings", href: "/settings", icon: "⚙" },
   { label: "Support", href: "/support", icon: "🎫" },
   { label: "Profile", href: "/profile", icon: "👤" },
 ];
 
-export type NavUser = { is_super_admin?: boolean; permissions?: string[]; plan_features?: string[] | null };
+// Platform BDM (business development manager): lead desk only.
+export const BDM_NAV: NavItem[] = [
+  { label: "Leads", href: "/bdm", icon: "🎯" },
+  { label: "Profile", href: "/profile", icon: "👤" },
+];
+
+export type NavUser = { is_super_admin?: boolean; is_bdm?: boolean; permissions?: string[]; plan_features?: string[] | null };
 
 function allowed(item: NavItem, user: NavUser): boolean {
   const perms = new Set(user.permissions ?? []);

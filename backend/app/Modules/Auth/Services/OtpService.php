@@ -75,7 +75,7 @@ class OtpService
      *   'invalid'    — no live code, too many attempts, or wrong code
      *   'no_account' — the code was right but no user has this number
      */
-    public function verify(string $rawPhone, string $code, bool $allowRegister = false): User|string
+    public function verify(string $rawPhone, string $code, bool $allowRegister = false, ?string $source = null): User|string
     {
         $phone = $this->normalize($rawPhone);
 
@@ -105,14 +105,14 @@ class OtpService
         // Registration-by-OTP: provision a minimal workspace for this number; the
         // customer completes company name / email etc. later from their profile.
         if ($allowRegister) {
-            return $this->registerByPhone($rawPhone);
+            return $this->registerByPhone($rawPhone, $source);
         }
 
         return 'no_account';
     }
 
     /** Create a minimal phone-only workspace (details filled later in profile). */
-    private function registerByPhone(string $rawPhone): User
+    private function registerByPhone(string $rawPhone, ?string $source = null): User
     {
         $full = preg_replace('/\D+/', '', $rawPhone) ?: '';
 
@@ -123,6 +123,8 @@ class OtpService
             email: 'otp_' . $full . '@users.eydia.in',
             password: Str::random(40),
             phone: '+' . $full,
+            // Marketing page this signup came from — logs a BDM follow-up lead.
+            source: $source ?? 'OTHER',
         ));
     }
 

@@ -111,7 +111,7 @@ export const api = {
   requestOtp: (body: { phone: string; register?: boolean }) =>
     request<{ message: string; dev_code?: string }>("/auth/otp/request", { method: "POST", body }),
 
-  verifyOtp: (body: { phone: string; code: string; register?: boolean }) =>
+  verifyOtp: (body: { phone: string; code: string; register?: boolean; source?: string }) =>
     request<AuthPayload>("/auth/otp/verify", { method: "POST", body }),
 
   me: (token: string) => request<{ user: User }>("/auth/me", { token }),
@@ -544,6 +544,16 @@ export const api = {
       request<{ message: string }>(`/admin/companies/${id}/users/${userId}/reset-password`, { method: "POST", body: { password }, token }),
     updateCompany: (token: string, id: string, body: { company_name?: string; owner_name?: string; owner_email?: string; phone?: string; password?: string }) =>
       request<{ message: string; company: Company }>(`/admin/companies/${id}`, { method: "PUT", body, token }),
+
+    // Platform BDM logins (the sales team that works marketing leads).
+    bdms: (token: string) =>
+      request<{ bdms: BdmUser[] }>("/admin/bdms", { token }),
+    createBdm: (token: string, body: { name: string; email: string; password: string; phone?: string }) =>
+      request<{ bdm: BdmUser }>("/admin/bdms", { method: "POST", body, token }),
+    updateBdm: (token: string, id: string, body: { name?: string; email?: string; phone?: string; status?: string; password?: string }) =>
+      request<{ bdm: BdmUser }>(`/admin/bdms/${id}`, { method: "PUT", body, token }),
+    removeBdm: (token: string, id: string) =>
+      request<{ message: string }>(`/admin/bdms/${id}`, { method: "DELETE", token }),
     payments: (token: string) =>
       request<{ payments: AdminPayment[]; stats: { count: number; paid: number; revenue: string } }>("/admin/payments", { token }),
 
@@ -771,6 +781,22 @@ export const api = {
     // Google Lead Form webhook details
     googleConnection: (token: string) => request<GoogleLeadConnection>("/leads/google/connection", { token }),
     googleDisconnect: (token: string) => request<{ message: string }>("/leads/google/connection", { method: "DELETE", token }),
+  },
+
+  // ---- Platform BDM lead desk (marketing signups: Home / GBP / WhatsApp) ----
+  bdm: {
+    leads: (token: string, params?: { source?: string; status?: string; search?: string }) => {
+      const q = new URLSearchParams();
+      if (params?.source) q.set("source", params.source);
+      if (params?.status) q.set("status", params.status);
+      if (params?.search) q.set("search", params.search);
+      const qs = q.toString();
+      return request<BdmLeadsResponse>(`/bdm/leads${qs ? `?${qs}` : ""}`, { token });
+    },
+    updateLead: (token: string, id: string, body: { status?: string; notes?: string | null; name?: string; email?: string }) =>
+      request<{ lead: BdmLead }>(`/bdm/leads/${id}`, { method: "PUT", body, token }),
+    markContacted: (token: string, id: string) =>
+      request<{ lead: BdmLead }>(`/bdm/leads/${id}/contacted`, { method: "POST", token }),
   },
 
   // ---- Google Business Profile / Reviews dashboard ----
@@ -1567,6 +1593,8 @@ export type User = {
   address: string | null;
   avatar_url: string | null;
   is_super_admin: boolean;
+  /** Platform BDM (business development manager) — tenant-less lead desk user. */
+  is_bdm?: boolean;
   status: string;
   email_verified: boolean;
   roles: string[];
@@ -1578,6 +1606,41 @@ export type User = {
   subscription: { status: string; plan_name: string; current_period_start: string | null; current_period_end: string | null } | null;
   tenant: Tenant | null;
   last_login_at: string | null;
+};
+
+export type BdmUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  last_login_at: string | null;
+  created_at: string | null;
+};
+
+export type BdmLead = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  source: string;  // HOME | GBP | WHATSAPP | OTHER
+  status: string;  // NEW | CONTACTED | FOLLOW_UP | INTERESTED | CONVERTED | LOST
+  notes: string | null;
+  last_contacted_at: string | null;
+  created_at: string | null;
+};
+
+export type BdmLeadsResponse = {
+  leads: BdmLead[];
+  sources: string[];
+  statuses: string[];
+  stats: {
+    total: number;
+    by_status: Record<string, number>;
+    by_source: Record<string, number>;
+    converted: number;
+    new: number;
+  };
 };
 
 export type CyclePrice = {

@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError, User } from "@/lib/api";
 import { getToken, clearToken, isImpersonating, stopImpersonation } from "@/lib/auth";
-import { COMMON_NAV, ACCOUNT_NAV, SUPER_ADMIN_NAV, visibleItems, groupForPath, NavItem } from "@/lib/nav";
+import { COMMON_NAV, ACCOUNT_NAV, SUPER_ADMIN_NAV, BDM_NAV, visibleItems, groupForPath, NavItem } from "@/lib/nav";
 import { UserContext } from "@/lib/user-context";
 import { Preloader } from "@/components/Preloader";
 import { SubscribeBanner, UpgradeModal } from "@/components/PlanGate";
@@ -153,6 +153,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       });
   }, [router]);
 
+  // A platform BDM only has the lead desk — keep them out of tenant/app pages.
+  useEffect(() => {
+    if (user?.is_bdm && !pathname.startsWith("/bdm") && pathname !== "/profile") {
+      router.replace("/bdm");
+    }
+  }, [user, pathname, router]);
+
   function refreshUser() {
     const token = getToken();
     if (!token) return;
@@ -167,7 +174,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (error) return <div className="center-screen">Error: {error}</div>;
   if (!user) return <Preloader label="Loading your workspace…" />;
 
-  const hasActivePlan = user.is_super_admin ||
+  const hasActivePlan = user.is_super_admin || user.is_bdm ||
     user.subscription?.status === "active" ||
     user.subscription?.status === "trialing";
 
@@ -199,6 +206,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
               if (user.is_super_admin) {
                 return SUPER_ADMIN_NAV.map(renderLink);
+              }
+
+              if (user.is_bdm) {
+                return BDM_NAV.map(renderLink);
               }
 
               const group = groupForPath(pathname);
@@ -246,7 +257,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <button onClick={exitImpersonation} className="btn" style={{ fontSize: 13, padding: "5px 16px", background: "#fff", color: "#2b2b8f", whiteSpace: "nowrap" }}>Exit to admin</button>
             </div>
           )}
-          {!hasActivePlan && !impersonating && !user.is_super_admin && <SubscribeBanner expired={isExpired} />}
+          {!hasActivePlan && !impersonating && !user.is_super_admin && !user.is_bdm && <SubscribeBanner expired={isExpired} />}
           <div className="main-content">
             {children}
           </div>
@@ -255,7 +266,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* First-time setup walkthrough. Paid customers are guided through every
             dashboard their plan unlocks; free/no-plan users are still guided
             through the free GBP flow (connect → sync → choose a location). */}
-        {!user.is_super_admin && !impersonating && (
+        {!user.is_super_admin && !user.is_bdm && !impersonating && (
           <SetupGuide
             planFeatures={user.plan_features && user.plan_features.length > 0 ? user.plan_features : ["dash_gbp"]}
             accountKey={user.id}

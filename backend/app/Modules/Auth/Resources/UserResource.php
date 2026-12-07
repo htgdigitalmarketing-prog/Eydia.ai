@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'address' => $this->address,
             'avatar_url' => $this->avatar_url,
             'is_super_admin' => (bool) $this->is_super_admin,
+            'is_bdm' => (bool) $this->is_bdm,
             'status' => $this->status,
             'email_verified' => $this->email_verified_at !== null,
             'roles' => $this->getRoleNames(),

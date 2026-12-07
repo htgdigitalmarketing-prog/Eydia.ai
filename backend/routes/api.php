@@ -75,6 +75,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         require __DIR__ . '/modules/billing.php';
         require __DIR__ . '/modules/support.php';
         require __DIR__ . '/modules/admin.php';
+        require __DIR__ . '/modules/bdm.php';
         require __DIR__ . '/modules/devices.php';
 
         // Freemium: these modules are reachable without a plan so a client can

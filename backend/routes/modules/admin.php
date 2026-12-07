@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Admin\Controllers\AiSettingsController;
+use App\Modules\Admin\Controllers\BdmUserController;
 use App\Modules\Admin\Controllers\CompanyController;
 use App\Modules\Admin\Controllers\CreditPackController;
 use App\Modules\Admin\Controllers\PlanController;
@@ -26,6 +27,12 @@ Route::prefix('admin')->middleware('super_admin')->group(function () {
     Route::get('/companies/{uuid}/users', [CompanyController::class, 'users']);
     Route::post('/companies/{uuid}/users/{userUuid}/reset-password', [CompanyController::class, 'resetUserPassword']);
     Route::delete('/companies/{uuid}', [CompanyController::class, 'destroy']);
+
+    // Platform BDM logins (manage the sales team that works marketing leads).
+    Route::get('/bdms', [BdmUserController::class, 'index']);
+    Route::post('/bdms', [BdmUserController::class, 'store']);
+    Route::put('/bdms/{uuid}', [BdmUserController::class, 'update']);
+    Route::delete('/bdms/{uuid}', [BdmUserController::class, 'destroy']);
 
     Route::get('/plans', [PlanController::class, 'index']);
     Route::post('/plans', [PlanController::class, 'store']);

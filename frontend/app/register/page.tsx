@@ -41,19 +41,25 @@ export default function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      const data = await api.verifyOtp({ phone, code, register: true });
+      const u = new URLSearchParams(window.location.search);
+      const plan = u.get("plan");
+      const dash = u.get("dash");
+      const product = u.get("product");
+      // Tag which marketing page this signup came from, so the BDM desk shows
+      // the lead's origin (Home / GBP / WhatsApp). Mirror the product/dash logic.
+      let source: "HOME" | "GBP" | "WHATSAPP" = "HOME";
+      if (product === "gbp" || dash?.startsWith("/gbp")) source = "GBP";
+      else if (product === "whatsapp" || dash?.startsWith("/whatsapp")) source = "WHATSAPP";
+
+      const data = await api.verifyOtp({ phone, code, register: true, source });
       saveToken(data.token);
       // If the customer came from a specific plan on the website, remember it
       // (for later upgrade highlight) and open that plan's dashboard.
-      const u = new URLSearchParams(window.location.search);
-      const plan = u.get("plan");
       if (plan) { try { localStorage.setItem("eydia_selected_plan", plan); } catch { /* ignore */ } }
-      const dash = u.get("dash");
       // Scope the app to the product the user entered through, so only that
       // dashboard is shown. Prefer an explicit ?product=, else derive it from
       // the destination dashboard — this works even if the landing-page click
       // never set it (direct/shared links, OAuth, hydration races).
-      const product = u.get("product");
       if (product === "gbp" || product === "whatsapp") setProduct(product);
       else if (dash?.startsWith("/gbp")) setProduct("gbp");
       else if (dash?.startsWith("/whatsapp")) setProduct("whatsapp");

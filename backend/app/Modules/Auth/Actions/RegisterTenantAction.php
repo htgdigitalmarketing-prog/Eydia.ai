@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Actions;
 
 use App\Models\LeadStatus;
+use App\Models\PlatformLead;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Wallet;
@@ -62,6 +63,21 @@ class RegisterTenantAction
             // No subscription is created: the workspace stays locked until the
             // owner buys a plan or a super admin assigns one.
             $this->seedLeadStatuses($tenant->id);
+
+            // Record a platform-level marketing lead so a BDM can follow up. Only
+            // when this signup came through a marketing page (source set) — admin-
+            // created companies (null source) are not sales leads.
+            if ($data->source !== null) {
+                PlatformLead::create([
+                    'name' => $data->name,
+                    'phone' => $data->phone,
+                    'email' => $data->email,
+                    'source' => PlatformLead::normalizeSource($data->source),
+                    'status' => 'NEW',
+                    'tenant_id' => $tenant->id,
+                    'user_id' => $user->id,
+                ]);
+            }
 
             return $user;
         });

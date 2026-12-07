@@ -25,8 +25,8 @@ class EnsureTenant
             return $this->fail('Unauthenticated.', [], 401);
         }
 
-        // Super admin operates outside a single tenant.
-        if ($user->is_super_admin) {
+        // Super admin and platform BDM operate outside a single tenant.
+        if ($user->is_super_admin || $user->is_bdm) {
             return $next($request);
         }
 

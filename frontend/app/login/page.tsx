@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, type User } from "@/lib/api";
 import { saveToken } from "@/lib/auth";
 import { setProduct, getProduct } from "@/lib/product-context";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
 
 // After sign-in, open the dashboard the user entered through (so only that
-// product is shown), falling back to the full hub.
-function authDest(): string {
+// product is shown), falling back to the full hub. A platform BDM always lands
+// on their lead desk.
+function authDest(user?: User | null): string {
+  if (user?.is_bdm) return "/bdm";
   const p = getProduct();
   return p === "gbp" ? "/gbp" : p === "whatsapp" ? "/whatsapp" : "/dashboard";
 }
@@ -67,7 +69,7 @@ export default function LoginPage() {
     try {
       const data = await api.login({ email, password });
       saveToken(data.token);
-      router.push(authDest());
+      router.push(authDest(data.user));
     } catch (err) {
       setError((err as ApiError).message ?? "Login failed");
     } finally {
@@ -100,7 +102,7 @@ export default function LoginPage() {
     try {
       const data = await api.verifyOtp({ phone: `91${phone}`, code: otp });
       saveToken(data.token);
-      router.push(authDest());
+      router.push(authDest(data.user));
     } catch (err) {
       setError((err as ApiError).message ?? "Invalid code.");
     } finally {

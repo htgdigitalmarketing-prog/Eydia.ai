@@ -16,6 +16,9 @@ class RegisterData extends BaseDTO
         public readonly string $email,
         public readonly string $password,
         public readonly ?string $phone = null,
+        // Which marketing page this signup entered from (HOME / GBP / WHATSAPP /
+        // OTHER). Null = an admin-created / non-marketing signup (no lead logged).
+        public readonly ?string $source = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -26,6 +29,7 @@ class RegisterData extends BaseDTO
             email: $data['email'],
             password: $data['password'],
             phone: $data['phone'] ?? null,
+            source: $data['source'] ?? null,
         );
     }
 }
