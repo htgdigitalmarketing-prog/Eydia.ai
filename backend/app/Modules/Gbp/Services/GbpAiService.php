@@ -57,17 +57,48 @@ class GbpAiService
      *
      * @return array<int, array{title:string, type:string, summary:string}>
      */
-    public function planPosts(GbpLocation $location, int $count, array $keywords = []): array
+    /**
+     * Professional post themes a customer can pick for the AI content plan / AI
+     * Studio. Each maps to a short art-direction instruction for the model.
+     */
+    public const THEMES = [
+        'PROMO' => 'a promotional special offer or discount that drives bookings/sales',
+        'NEW' => 'a new product, service or feature launch announcement',
+        'SEASONAL' => 'a festive / seasonal post tied to the current season or an upcoming Indian festival',
+        'TESTIMONIAL' => 'a customer success / testimonial style post that builds trust (based on the rating/reviews)',
+        'SERVICE' => 'a spotlight on one core service or product and the value it delivers',
+        'TIP' => 'a helpful tip or educational insight relevant to the customers of this business',
+        'ANNOUNCEMENT' => 'a business update / announcement (hours, new location, milestone, etc.)',
+        'EVENT' => 'an upcoming event, workshop or limited-time happening',
+    ];
+
+    /** The art-direction line for a chosen theme, or '' for an auto mix. */
+    private function themeInstruction(?string $theme): string
+    {
+        $theme = strtoupper(trim((string) $theme));
+
+        return $theme !== '' && isset(self::THEMES[$theme]) ? self::THEMES[$theme] : '';
+    }
+
+    public function planPosts(GbpLocation $location, int $count, array $keywords = [], ?string $theme = null): array
     {
         $kw = $keywords !== []
             ? ' Weave in these themes/keywords where natural: ' . implode(', ', $keywords) . '.'
             : '';
 
-        $system = 'You plan Google Business Profile content. Return ONLY JSON.';
-        $user = "Create {$count} varied Google Business Profile posts for this business." . $this->facts($location) . $kw
-            . ' Mix the post types (STANDARD updates, OFFER, EVENT). Each summary must be under 700 characters, '
-            . 'engaging, plain text, a few tasteful emojis allowed, and MUST end with a final line of 3–5 relevant, '
-            . 'SEO-friendly local hashtags (based on the business, its category and city), e.g. "#CityService #LocalBusiness". '
+        $themeLine = $this->themeInstruction($theme);
+        $typeDirective = $themeLine !== ''
+            ? " EVERY post must be built around this theme: {$themeLine}. Pick the single best matching post type for it."
+            : ' Mix the post types (STANDARD updates, OFFER, EVENT) for variety.';
+
+        $system = 'You are a senior social-media marketing manager writing Google Business Profile content for a paying client. '
+            . 'Write polished, professional, conversion-focused posts — a strong hook first line, a concrete benefit or offer, '
+            . 'and a clear call to action. No generic filler, no "we are happy to", no clichés. Return ONLY JSON.';
+        $user = "Create {$count} professional Google Business Profile posts for this business." . $this->facts($location) . $kw
+            . $typeDirective
+            . ' Each summary must be under 700 characters, scannable, plain text, with a few tasteful emojis, '
+            . 'and MUST end with a final line of 3–5 relevant, SEO-friendly local hashtags '
+            . '(based on the business, its category and city), e.g. "#CityService #LocalBusiness". '
             . 'Return {"posts":[{"title":"short label","type":"STANDARD|OFFER|EVENT","summary":"the post body incl. hashtags"}]}.';
 
         $parsed = $this->json($system, $user, 1400);
@@ -96,6 +127,50 @@ class GbpAiService
         }
 
         return array_slice($out, 0, $count);
+    }
+
+    /**
+     * Suggest ONE ready-to-use creative for this business (AI Studio): a short
+     * post caption and a detailed, business-tailored image prompt the image model
+     * can turn into a matching marketing visual. Optionally constrained to a
+     * theme. Returns ['caption' => string, 'image_prompt' => string] or null.
+     */
+    public function suggestCreative(GbpLocation $location, ?string $theme = null): ?array
+    {
+        $themeLine = $this->themeInstruction($theme);
+        $themeDirective = $themeLine !== ''
+            ? " The idea must be {$themeLine}."
+            : ' Pick the single highest-impact idea for this business right now.';
+
+        $system = 'You are a senior creative director at a digital marketing agency. '
+            . 'Return ONLY JSON.';
+        $user = 'Propose one high-converting social-media post idea for this business.' . $this->facts($location)
+            . $themeDirective
+            . ' Return {"caption":"a polished, ready-to-post caption — a strong hook, a concrete benefit or offer, '
+            . 'a clear call to action, a few tasteful emojis, and a final line of 3–5 local SEO hashtags",'
+            . '"image_prompt":"a vivid, detailed art-direction brief (30–60 words) for a 1:1 marketing graphic that '
+            . 'matches the caption — describe the subject, scene, mood, colours and leave clear space for a short headline; '
+            . 'do NOT mention the business name or ask for logos"}.';
+
+        $parsed = $this->json($system, $user, 900);
+        if (! is_array($parsed)) {
+            return null;
+        }
+        $caption = trim((string) ($parsed['caption'] ?? ''));
+        $imagePrompt = trim((string) ($parsed['image_prompt'] ?? ''));
+        if ($imagePrompt === '' && $caption === '') {
+            return null;
+        }
+        // Guarantee hashtags on the caption.
+        $tags = $this->hashtagsFor($location);
+        if ($caption !== '' && $tags !== '' && ! str_contains($caption, '#')) {
+            $caption .= "\n\n" . $tags;
+        }
+
+        return [
+            'caption' => Str::limit($caption, 1480, ''),
+            'image_prompt' => Str::limit($imagePrompt, 600, ''),
+        ];
     }
 
     /**

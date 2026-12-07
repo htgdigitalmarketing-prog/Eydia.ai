@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
 import { getActiveLocationId } from "@/lib/activeLocation";
 import { ActiveLocationBanner } from "@/components/ActiveLocationBanner";
+import { POST_THEMES } from "@/lib/postThemes";
 
 type Tab = "images" | "chat";
 type ChatMsg = { role: "user" | "assistant"; text: string };
@@ -46,6 +47,9 @@ export default function AiStudioPage() {
 function ImagesTab() {
   const [media, setMedia] = useState<AiMediaItem[]>([]);
   const [prompt, setPrompt] = useState("");
+  const [theme, setTheme] = useState("");            // post type/goal for suggestions
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestedCaption, setSuggestedCaption] = useState("");
   const [refImage, setRefImage] = useState<File | null>(null);
   const [refPreview, setRefPreview] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -65,7 +69,8 @@ function ImagesTab() {
     if (!m.image_data) { setError("This image can't be posted."); return; }
     if (!activeLoc) { setError("Connect a Google Business Profile location first (open Google Reviews / GBP), then try again."); return; }
     setError(null);
-    setCaption(m.prompt);
+    // Prefer the AI-suggested caption (a real post caption) over the image prompt.
+    setCaption(suggestedCaption || m.prompt);
     setPostModal(m);
   }
 
@@ -116,6 +121,26 @@ function ImagesTab() {
     setRefPreview(file ? URL.createObjectURL(file) : "");
   }
 
+  // Ask AI to suggest a business-tailored image idea (+ caption) for the chosen
+  // theme, then auto-fill the describe box so the next image matches the business.
+  async function suggestForBusiness() {
+    const token = getToken();
+    if (!token) return;
+    setSuggesting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.aiMedia.suggest(token, theme || undefined, activeLoc);
+      if (res.image_prompt) setPrompt(res.image_prompt);
+      setSuggestedCaption(res.caption || "");
+      setNotice("✨ Suggested an idea for your business — review the description, then click Generate image.");
+    } catch (err) {
+      setError((err as ApiError).message);
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   async function generate(e: React.FormEvent) {
     e.preventDefault();
     const token = getToken();
@@ -162,6 +187,26 @@ function ImagesTab() {
           💡 Images are auto-styled as <strong>professional creatives</strong> tailored to your <strong>active business</strong> (shown above) — just describe the subject. Real AI images work out of the box (no key needed); for your own <strong>Gemini</strong>/<strong>OpenAI</strong> engine or image-to-image from a reference photo, add a key in <strong>Settings → AI Provider</strong>.
         </div>
         <form onSubmit={generate}>
+          <div className="field" style={{ marginBottom: 8 }}>
+            <label>Post type / goal</label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <select value={theme} onChange={(e) => setTheme(e.target.value)}
+                style={{ flex: "1 1 220px", minWidth: 180, padding: "9px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, background: "var(--card)", color: "var(--text)" }}>
+                {POST_THEMES.map((t) => <option key={t.key} value={t.key}>{t.icon} {t.label}</option>)}
+              </select>
+              <button type="button" className="btn-mini" onClick={suggestForBusiness} disabled={suggesting}
+                style={{ padding: "9px 14px", whiteSpace: "nowrap" }}>
+                {suggesting ? "✨ Thinking…" : "✨ Suggest for my business"}
+              </button>
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>Pick a goal and let AI suggest a tailored image idea + caption for your business — then Generate.</div>
+          </div>
+          {suggestedCaption && (
+            <div className="panel" style={{ marginBottom: 10, padding: "10px 12px", background: "#f3f6ff", border: "1px solid #e0e6ff" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-dark)", marginBottom: 4 }}>💬 Suggested caption (used when you post this image)</div>
+              <div style={{ fontSize: 13, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{suggestedCaption}</div>
+            </div>
+          )}
           <div className="field" style={{ marginBottom: 8 }}>
             <label>Describe the image you want <span className="muted">(5 credits)</span></label>
             <textarea

@@ -8,5 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('ai-media')->middleware('throttle:30,1')->group(function () {
     Route::get('/', [AiMediaController::class, 'index']);
     Route::post('/', [AiMediaController::class, 'generate']);
+    // Suggest a business-tailored caption + image prompt (free helper).
+    Route::post('/suggest', [AiMediaController::class, 'suggest']);
     Route::delete('/{uuid}', [AiMediaController::class, 'destroy']);
 });

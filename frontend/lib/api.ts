@@ -678,6 +678,10 @@ export const api = {
     },
     remove: (token: string, id: string) =>
       request<{ message: string }>(`/ai-media/${id}`, { method: "DELETE", token }),
+    // Suggest a business-tailored caption + image prompt for a chosen theme.
+    suggest: (token: string, theme?: string, location?: string) =>
+      request<{ caption: string; image_prompt: string }>(
+        `/ai-media/suggest${location ? `?location=${location}` : ""}`, { method: "POST", body: { theme }, token }),
   },
 
   support: {
@@ -836,7 +840,7 @@ export const api = {
       request<{ profile: GbpProfile; changed: string[]; synced_to_google: boolean; credits: number | null; message: string }>(
         `/gbp/profile/auto-setup${location ? `?location=${location}` : ""}`, { method: "POST", token }),
     // AI: generate a batch of posts and schedule them.
-    autoPlanPosts: (token: string, body: { count?: number; cadence_days?: number; start_at?: string; with_images?: boolean; keywords?: string[]; location?: string }) =>
+    autoPlanPosts: (token: string, body: { count?: number; cadence_days?: number; start_at?: string; with_images?: boolean; keywords?: string[]; location?: string; theme?: string }) =>
       request<{ posts: GbpPostItem[]; created: number; with_images: boolean; credits: number | null; message: string }>(
         "/gbp/posts/auto-plan", { method: "POST", body, token }),
 

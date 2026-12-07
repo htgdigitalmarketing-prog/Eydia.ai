@@ -113,6 +113,8 @@ class GbpPostController extends Controller
             'with_images' => ['sometimes', 'boolean'],
             'keywords' => ['sometimes', 'array'],
             'keywords.*' => ['string', 'max:120'],
+            // Optional professional theme for the whole plan (PROMO, NEW, …).
+            'theme' => ['sometimes', 'nullable', 'string', 'max:32'],
         ]);
 
         $location = ! empty($data['location'])
@@ -128,7 +130,7 @@ class GbpPostController extends Controller
         }
 
         $count = $data['count'] ?? 4;
-        $ideas = $ai->planPosts($location, $count, $data['keywords'] ?? []);
+        $ideas = $ai->planPosts($location, $count, $data['keywords'] ?? [], $data['theme'] ?? null);
         if ($ideas === []) {
             return $this->fail(
                 $ai->lastError() ?? 'No AI provider is active. Go to Settings → AI Provider, add a key and activate a provider.',

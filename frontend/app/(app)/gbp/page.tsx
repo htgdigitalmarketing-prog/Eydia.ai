@@ -11,6 +11,7 @@ import {
 import { getToken } from "@/lib/auth";
 import { useUser } from "@/lib/user-context";
 import { getActiveLocationId, setActiveLocation } from "@/lib/activeLocation";
+import { POST_THEMES } from "@/lib/postThemes";
 
 const stars = (n: number) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -1194,6 +1195,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
   const [seed, setSeed] = useState<{ type?: string; summary?: string; image_url?: string } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planCount, setPlanCount] = useState(2); // how many posts the AI content plan generates (custom)
+  const [planTheme, setPlanTheme] = useState(""); // professional post theme for the content plan ("" = auto mix)
 
   const loadPosts = useCallback(() => { const t = getToken(); if (t) api.gbp.posts(t, activeLoc ?? undefined).then((r) => { setPosts(r.posts); setCounts(r.counts); }).catch(() => {}); }, [activeLoc]);
   const loadPhotos = useCallback(() => { const t = getToken(); if (t) api.gbp.photos(t).then((r) => setPhotos(r.photos)).catch(() => {}); }, []);
@@ -1206,14 +1208,15 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
   async function autoPlan() {
     const t = getToken(); if (!t) return;
     const n = Math.max(1, Math.min(14, planCount || 2));
-    if (!(await confirmDialog({ title: "Generate AI posts?", message: `Let AI generate ${n} post${n > 1 ? "s" : ""} WITH an AI image each, and schedule them (spread across the week)? Uses AI credits (images cost extra). To make text-only posts instead, use "+ Add Post".`, confirmText: "Generate" }))) return;
+    const themeLabel = POST_THEMES.find((x) => x.key === planTheme)?.label ?? "Auto";
+    if (!(await confirmDialog({ title: "Generate AI posts?", message: `Let AI generate ${n} professional post${n > 1 ? "s" : ""} (theme: ${themeLabel}) WITH an AI image each, and schedule them (spread across the week)? Uses AI credits (images cost extra). To make text-only posts instead, use "+ Add Post".`, confirmText: "Generate" }))) return;
     setPlanning(true);
     try {
       // Images on by default — that's what most users expect. Image generation
       // needs a Gemini/OpenAI image model (Settings → AI Provider); the response
       // says if any image could not be made and why. Cadence spreads n posts
       // across the week so it never exceeds the chosen count per week.
-      const r = await api.gbp.autoPlanPosts(t, { count: n, cadence_days: Math.max(1, Math.ceil(7 / n)), with_images: true, location: activeLoc ?? undefined });
+      const r = await api.gbp.autoPlanPosts(t, { count: n, cadence_days: Math.max(1, Math.ceil(7 / n)), with_images: true, location: activeLoc ?? undefined, theme: planTheme || undefined });
       setSub("posts"); setFilter("SCHEDULED"); loadPosts();
       toast(r.message || `${r.created} posts scheduled.`, "success");
     } catch (e) { toastError(e as ApiError); }
@@ -1245,13 +1248,17 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
           <p className="muted" style={{ fontSize: 13, margin: "2px 0 0" }}>Manage your Google Business Profile posts, photos and media.</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select value={planTheme} onChange={(e) => setPlanTheme(e.target.value)} title="Post theme — every post is built around this"
+            style={{ padding: "7px 10px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 12.5, background: "var(--card)", color: "var(--text)", fontWeight: 600 }}>
+            {POST_THEMES.map((t) => <option key={t.key} value={t.key}>{t.icon} {t.label}</option>)}
+          </select>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid var(--border)", borderRadius: 10, padding: "3px 6px 3px 10px", fontSize: 12.5 }}>
             <span className="muted">Posts</span>
             <input type="number" min={1} max={14} value={planCount}
               onChange={(e) => setPlanCount(Math.max(1, Math.min(14, Number(e.target.value) || 1)))}
               style={{ width: 44, padding: "4px 6px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13 }} title="How many posts to generate" />
           </div>
-          <button className="btn-mini" onClick={autoPlan} disabled={planning} title="AI generates this many posts from your profile and schedules them across the week">{planning ? "✨ Planning…" : "✨ AI content plan"}</button>
+          <button className="btn-mini" onClick={autoPlan} disabled={planning} title="AI generates this many professional posts from your profile and schedules them across the week">{planning ? "✨ Planning…" : "✨ AI content plan"}</button>
           <button className="btn-mini" onClick={() => setShowPhoto(true)}>📷 Upload Photo</button>
           <button className="btn" style={{ width: "auto", padding: "10px 18px" }} onClick={() => { setSeed(null); setShowPost(true); }}>+ Add Post</button>
         </div>

@@ -127,6 +127,36 @@ class AiMediaController extends Controller
         ], 201);
     }
 
+    /**
+     * Suggest a ready-to-use creative for the active business: a post caption +
+     * a business-tailored image prompt the user can then generate an image from.
+     * Free (one short text call) — the paid step is the image generation.
+     */
+    public function suggest(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'theme' => ['sometimes', 'nullable', 'string', 'max:32'],
+        ]);
+
+        $location = \App\Models\GbpLocation::find($this->activeLocationId($request));
+        if (! $location) {
+            return $this->fail('Connect your Google Business Profile first so suggestions match your business.', [], 422);
+        }
+
+        $suggestion = $this->gbpAi->suggestCreative($location, $data['theme'] ?? null);
+        if ($suggestion === null) {
+            return $this->fail(
+                $this->ai->getLastError() ?? 'AI is not available right now. Add a provider key in Settings → AI Provider and try again.',
+                [], 422,
+            );
+        }
+
+        return $this->ok([
+            'caption' => $suggestion['caption'],
+            'image_prompt' => $suggestion['image_prompt'],
+        ]);
+    }
+
     public function destroy(string $uuid): JsonResponse
     {
         AiMedia::where('uuid', $uuid)->firstOrFail()->delete();
