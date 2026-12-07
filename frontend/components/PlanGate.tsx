@@ -385,8 +385,8 @@ export function NoPlanGate({ user, onActivated }: { user: User; onActivated: () 
                 </div>
               </div>
               <div className="field">
-                <label>Billing address</label>
-                <textarea value={billForm.address} onChange={(e) => setBillForm((f) => ({ ...f, address: e.target.value }))} required rows={2} placeholder="Street, City, State, PIN" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, fontFamily: "inherit", resize: "vertical" }} />
+                <label>Billing address <span className="muted">(optional)</span></label>
+                <textarea value={billForm.address} onChange={(e) => setBillForm((f) => ({ ...f, address: e.target.value }))} rows={2} placeholder="Street, City, State, PIN" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, fontFamily: "inherit", resize: "vertical" }} />
               </div>
               <div className="field">
                 <label>GSTIN <span className="muted">(optional)</span></label>

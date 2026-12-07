@@ -368,7 +368,9 @@ class BillingController extends Controller
             'billing.name' => ['required', 'string', 'max:255'],
             'billing.email' => ['required', 'email', 'max:255'],
             'billing.phone' => ['required', 'string', 'max:32'],
-            'billing.address' => ['required', 'string', 'max:1000'],
+            // Billing address and GSTIN are optional — a customer can pay without
+            // them (they can still be added later for a GST invoice).
+            'billing.address' => ['nullable', 'string', 'max:1000'],
             'billing.gstin' => ['nullable', 'string', 'max:20'],
         ];
     }
@@ -445,7 +447,7 @@ class BillingController extends Controller
                     'name' => $billing['name'],
                     'email' => $billing['email'],
                     'phone' => $billing['phone'],
-                    'address' => $billing['address'],
+                    'address' => $billing['address'] ?? null,
                     'gstin' => $billing['gstin'] ?? null,
                 ],
                 'gst_rate' => $rate,
