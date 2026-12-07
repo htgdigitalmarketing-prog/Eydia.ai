@@ -327,56 +327,15 @@ class GbpAiService
     {
         $this->imageError = null;
 
-        // Build a professional, agency-style art-direction prompt for the AI
-        // image model. Posts should look like a real designed creative, so we
-        // ask the AI model FIRST and only fall back to a locally-composed
-        // graphic when no AI image engine is available.
-        $name = $location->name ?: 'our business';
-        $cat = $location->category ? " ({$location->category})" : '';
-        $city = $this->cityOf($location);
-        $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
-        $contact = array_values(array_filter([$brand['phone'] ?? null, $brand['email'] ?? null, $brand['website'] ?? null]));
-        $tagline = trim((string) ($brand['tagline'] ?? ''));
+        // Generate a premium, TEXT-FREE and LOGO-FREE background image from the
+        // best engine available (OpenAI / Gemini when keyed, else the free
+        // engine). We deliberately never let the AI draw the logo or the text:
+        // image models invent a fake logo and garble contact details, so the
+        // EXACT uploaded brand logo, the headline and the real phone / website
+        // are composited on top by composeBrandedImage() — always correct and
+        // pixel-perfect, never an AI guess.
+        $bgBytes = $this->aiSceneBytes($location, $headline, $brand);
 
-        $prompt = "Design a professional, eye-catching SQUARE (1:1, 1080x1080px) social media marketing post graphic for \"{$name}\"{$cat}"
-            . ($city ? " in {$city}" : '') . '. '
-            . "Main headline (large, bold, crisp and readable): \"{$headline}\". "
-            . ($tagline !== '' ? "Include the tagline: \"{$tagline}\". " : '')
-            . 'Style: modern high-end digital-marketing agency creative — clean layout, strong visual hierarchy, relevant 3D/flat icons and illustrations, generous contrast, professional typography. '
-            . 'Place the brand name/logo prominently at the TOP. '
-            . ($colors !== [] ? ('Use the brand colours ' . implode(' and ', $colors) . ' as the primary palette. ') : 'Use a bold, professional colour palette. ')
-            . ($contact !== [] ? ('Add a slim footer bar with the contact details: ' . implode('   ', $contact) . '. ') : '')
-            . 'Make all text perfectly spelled and legible. Instagram / Facebook post aesthetic. No watermark.';
-
-        // Pass the brand logo as an image-to-image reference when the kit has one.
-        $refBytes = $refMime = null;
-        $logo = $this->readBrandLogo($brand);
-        if ($logo) {
-            [$refBytes, $refMime] = $logo;
-            $prompt .= ' Use the provided logo image as the brand logo in the design — keep it intact and undistorted.';
-        }
-
-        // 1) A PAID, text-capable model (OpenAI / Gemini) can render a full
-        //    agency-style design with legible headline, logo and contact text.
-        //    Only ask for that when such a key exists — the free engine garbles
-        //    text and logos, so we never hand it a text-heavy brief.
-        if ($this->ai->hasImageKey()) {
-            $dataUri = $this->ai->generateImage($prompt, $refBytes, $refMime);
-            // If the logo reference blocked image-to-image (needs Gemini), retry
-            // the same design as a plain text prompt so OpenAI can still run.
-            if ((! $dataUri || ! str_starts_with($dataUri, 'data:')) && $refBytes !== null) {
-                $dataUri = $this->ai->generateImage($prompt);
-            }
-            if ($dataUri && str_starts_with($dataUri, 'data:')) {
-                return $this->storeDataUri($dataUri);
-            }
-        }
-
-        // 2) No paid text-capable image. Generate a CLEAN, TEXT-FREE marketing
-        //    PHOTO (the free engine is good at photography, hopeless at text) and
-        //    overlay the real headline, logo and contact ourselves with GD — a
-        //    genuine photo with crisp, correct text instead of garbled lettering.
-        $bgBytes = $this->aiSceneBytes($location, $headline);
         $composed = $this->composeBrandedImage($location, $headline, $brand, $bgBytes);
         if ($composed !== null) {
             return $this->storeDataUri($composed);
@@ -388,26 +347,29 @@ class GbpAiService
     }
 
     /**
-     * A clean, TEXT-FREE, photorealistic marketing photo for a post, as raw image
-     * bytes (or null). We never ask for text/logos here because the only engine
-     * available at this point (the free one) cannot render them — brand text is
-     * composited on top afterwards. Leaves room at the bottom for the info panel.
+     * A premium, TEXT-FREE and LOGO-FREE marketing background for a post, as raw
+     * image bytes (or null). We never ask for text or logos because image models
+     * garble them and invent fake brand marks; the exact logo and correct text
+     * are composited on top afterwards. The lower half is kept calm and simple
+     * because the branded info panel sits there.
      */
-    private function aiSceneBytes(GbpLocation $location, string $headline, ?string $theme = null): ?string
+    private function aiSceneBytes(GbpLocation $location, string $headline, array $brand = []): ?string
     {
         $name = $location->name ?: 'a local business';
         $cat = $location->category ? ', ' . $location->category . ',' : '';
         $city = $this->cityOf($location);
+        $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
 
-        $prompt = "Professional, photorealistic advertising photograph for {$name}{$cat}"
+        $prompt = "A premium, professional marketing background image for {$name}{$cat}"
             . ($city ? " in {$city}" : '') . '. '
-            . 'Subject / mood: ' . trim($headline) . '. '
-            . 'High-end commercial photography, natural soft lighting, shallow depth of field, vibrant and clean, '
-            . 'uncluttered composition with calm empty space toward the bottom. '
-            . 'Absolutely NO text, NO words, NO letters, NO numbers, NO logos, NO watermark anywhere in the image.';
+            . 'Theme / subject: ' . trim($headline) . '. '
+            . 'Editorial advertising quality — a photorealistic scene or a clean modern graphic composition with soft shapes, depth and gentle lighting. '
+            . 'Strong focal point in the UPPER HALF; keep the BOTTOM HALF calm, simple and low-detail so a text panel can sit over it. '
+            . ($colors !== [] ? ('Palette inspired by the brand colours ' . implode(' and ', $colors) . '. ') : 'Vibrant, on-brand, professional colours. ')
+            . 'ABSOLUTELY NO text, NO words, NO letters, NO numbers, NO logos, NO brand marks, NO watermark anywhere in the image.';
 
-        // No reference image → generateImage() may use a paid model (best) or the
-        // free text-to-image engine; either produces a usable photo here.
+        // No reference image → generateImage() uses a paid model (best quality)
+        // when a key exists, otherwise the free text-to-image engine.
         $uri = $this->ai->generateImage($prompt);
         if (! $uri) {
             return null;
