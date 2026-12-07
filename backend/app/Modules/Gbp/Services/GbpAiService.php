@@ -356,34 +356,90 @@ class GbpAiService
             $prompt .= ' Use the provided logo image as the brand logo in the design — keep it intact and undistorted.';
         }
 
-        // 1) Real AI-designed image first — this is the professional creative the
-        //    content plan is expected to produce.
-        $dataUri = $this->ai->generateImage($prompt, $refBytes, $refMime);
-
-        // If the logo reference blocked every engine (image-to-image needs a
-        // Gemini key, and a reference skips the free text-to-image engine), retry
-        // as a pure text prompt so OpenAI or the free engine can still deliver a
-        // real designed image rather than dropping to the plain graphic.
-        if ((! $dataUri || ! str_starts_with($dataUri, 'data:')) && $refBytes !== null) {
-            $dataUri = $this->ai->generateImage($prompt);
+        // 1) A PAID, text-capable model (OpenAI / Gemini) can render a full
+        //    agency-style design with legible headline, logo and contact text.
+        //    Only ask for that when such a key exists — the free engine garbles
+        //    text and logos, so we never hand it a text-heavy brief.
+        if ($this->ai->hasImageKey()) {
+            $dataUri = $this->ai->generateImage($prompt, $refBytes, $refMime);
+            // If the logo reference blocked image-to-image (needs Gemini), retry
+            // the same design as a plain text prompt so OpenAI can still run.
+            if ((! $dataUri || ! str_starts_with($dataUri, 'data:')) && $refBytes !== null) {
+                $dataUri = $this->ai->generateImage($prompt);
+            }
+            if ($dataUri && str_starts_with($dataUri, 'data:')) {
+                return $this->storeDataUri($dataUri);
+            }
         }
 
-        if ($dataUri && str_starts_with($dataUri, 'data:')) {
-            return $this->storeDataUri($dataUri);
-        }
-
-        $aiError = $this->ai->getLastError();
-
-        // 2) Fallback only: compose a branded graphic locally (GD) with the EXACT
-        //    logo, business name and contact details — always correct text — when
-        //    no AI image engine is available (no key, depleted credits, unverified
-        //    account). This guarantees every post still gets a real image.
-        $composed = $this->composeBrandedImage($location, $headline, $brand);
+        // 2) No paid text-capable image. Generate a CLEAN, TEXT-FREE marketing
+        //    PHOTO (the free engine is good at photography, hopeless at text) and
+        //    overlay the real headline, logo and contact ourselves with GD — a
+        //    genuine photo with crisp, correct text instead of garbled lettering.
+        $bgBytes = $this->aiSceneBytes($location, $headline);
+        $composed = $this->composeBrandedImage($location, $headline, $brand, $bgBytes);
         if ($composed !== null) {
             return $this->storeDataUri($composed);
         }
 
-        $this->imageError = $aiError ?: 'AI did not return an image.';
+        $this->imageError = $this->ai->getLastError() ?: 'AI did not return an image.';
+
+        return null;
+    }
+
+    /**
+     * A clean, TEXT-FREE, photorealistic marketing photo for a post, as raw image
+     * bytes (or null). We never ask for text/logos here because the only engine
+     * available at this point (the free one) cannot render them — brand text is
+     * composited on top afterwards. Leaves room at the bottom for the info panel.
+     */
+    private function aiSceneBytes(GbpLocation $location, string $headline, ?string $theme = null): ?string
+    {
+        $name = $location->name ?: 'a local business';
+        $cat = $location->category ? ', ' . $location->category . ',' : '';
+        $city = $this->cityOf($location);
+
+        $prompt = "Professional, photorealistic advertising photograph for {$name}{$cat}"
+            . ($city ? " in {$city}" : '') . '. '
+            . 'Subject / mood: ' . trim($headline) . '. '
+            . 'High-end commercial photography, natural soft lighting, shallow depth of field, vibrant and clean, '
+            . 'uncluttered composition with calm empty space toward the bottom. '
+            . 'Absolutely NO text, NO words, NO letters, NO numbers, NO logos, NO watermark anywhere in the image.';
+
+        // No reference image → generateImage() may use a paid model (best) or the
+        // free text-to-image engine; either produces a usable photo here.
+        $uri = $this->ai->generateImage($prompt);
+        if (! $uri) {
+            return null;
+        }
+
+        return $this->imageUriToBytes($uri);
+    }
+
+    /** Decode an AI image result (data: URI or http URL) to raw image bytes. */
+    private function imageUriToBytes(string $uri): ?string
+    {
+        if (str_starts_with($uri, 'data:')) {
+            $comma = strpos($uri, ',');
+            if ($comma === false) {
+                return null;
+            }
+            $bytes = base64_decode(substr($uri, $comma + 1), true);
+
+            return $bytes !== false && $bytes !== '' ? $bytes : null;
+        }
+
+        if (str_starts_with($uri, 'http')) {
+            try {
+                $res = \Illuminate\Support\Facades\Http::timeout(60)->get($uri);
+
+                return $res->successful() && $res->body() !== '' ? $res->body() : null;
+            } catch (\Throwable $e) {
+                Log::warning('scene image download failed: ' . $e->getMessage());
+
+                return null;
+            }
+        }
 
         return null;
     }
@@ -419,7 +475,7 @@ class GbpAiService
      *
      * @param  array<string,mixed>  $brand
      */
-    private function composeBrandedImage(GbpLocation $location, string $headline, array $brand): ?string
+    private function composeBrandedImage(GbpLocation $location, string $headline, array $brand, ?string $bgBytes = null): ?string
     {
         if (! function_exists('imagettftext') || ! function_exists('imagecreatetruecolor')) {
             return null;
@@ -444,31 +500,74 @@ class GbpAiService
             $im = imagecreatetruecolor($W, $H);
             imagealphablending($im, true);
 
-            // Diagonal gradient background primary -> secondary.
-            for ($y = 0; $y < $H; $y++) {
-                $t = $y / $H;
-                $r = (int) ($pri[0] + ($sec[0] - $pri[0]) * $t);
-                $g = (int) ($pri[1] + ($sec[1] - $pri[1]) * $t);
-                $b = (int) ($pri[2] + ($sec[2] - $pri[2]) * $t);
-                $c = imagecolorallocate($im, $r, $g, $b);
-                imagefilledrectangle($im, 0, $y, $W, $y, $c);
+            // A real AI photo (when supplied) fills the canvas; otherwise a
+            // brand-colour gradient. Photo mode shows the photography up top with
+            // a white info panel below; gradient mode is the full centred card.
+            $photo = null;
+            if ($bgBytes !== null && $bgBytes !== '') {
+                $decoded = @imagecreatefromstring($bgBytes);
+                if ($decoded !== false) {
+                    $photo = $decoded;
+                }
             }
 
-            // Soft decorative accent circles in the border frame (varied by seed).
-            $this->decorate($im, $W, $H, $sec, $seed);
+            if ($photo !== null) {
+                $pw = max(1, imagesx($photo));
+                $ph = max(1, imagesy($photo));
+                $scale = max($W / $pw, $H / $ph);
+                $dw = (int) ($pw * $scale);
+                $dh = (int) ($ph * $scale);
+                imagecopyresampled($im, $photo, (int) (($W - $dw) / 2), (int) (($H - $dh) / 2), 0, 0, $dw, $dh, $pw, $ph);
+                imagedestroy($photo);
+            } else {
+                // Diagonal gradient background primary -> secondary.
+                for ($yy = 0; $yy < $H; $yy++) {
+                    $t = $yy / $H;
+                    $r = (int) ($pri[0] + ($sec[0] - $pri[0]) * $t);
+                    $g = (int) ($pri[1] + ($sec[1] - $pri[1]) * $t);
+                    $b = (int) ($pri[2] + ($sec[2] - $pri[2]) * $t);
+                    $c = imagecolorallocate($im, $r, $g, $b);
+                    imagefilledrectangle($im, 0, $yy, $W, $yy, $c);
+                }
+                // Soft decorative accent circles in the border frame (varied by seed).
+                $this->decorate($im, $W, $H, $sec, $seed);
+            }
 
-            // White content card.
             $white = imagecolorallocate($im, 255, 255, 255);
             $dark = imagecolorallocate($im, 23, 28, 42);
             $muted = imagecolorallocate($im, 110, 119, 138);
             $priCol = imagecolorallocate($im, $pri[0], $pri[1], $pri[2]);
-            $m = 56;
-            $this->roundedRect($im, $m, $m, $W - $m, $H - $m, 40, $white);
 
             $cx = $W / 2;
-            $pad = 96;
+
+            // Layout differs by mode so text never overflows the available space.
+            if ($photo !== null) {
+                $m = 40;
+                $cardTop = 455;
+                $pad = 72;
+                $logoMaxLw = 320;
+                $logoMaxLh = 110;
+                $hlSize = 38;
+                $hlLine = 50;
+                $showTagline = false;
+                $barH = 84;
+                $this->roundedRect($im, $m, $cardTop, $W - $m, $H - $m, 36, $white);
+                // Accent strip at the very top of the panel.
+                $this->roundedRect($im, $m, $cardTop, $W - $m, $cardTop + 10, 6, $priCol);
+                $y = $cardTop + 54;
+            } else {
+                $m = 56;
+                $pad = 96;
+                $logoMaxLw = 420;
+                $logoMaxLh = 180;
+                $hlSize = 46;
+                $hlLine = 66;
+                $showTagline = true;
+                $barH = 92;
+                $this->roundedRect($im, $m, $m, $W - $m, $H - $m, 40, $white);
+                $y = 150;
+            }
             $maxW = $W - $pad * 2;
-            $y = 150;
 
             // Logo (or business name as a wordmark when no logo).
             $logo = $this->readBrandLogo($brand);
@@ -479,31 +578,29 @@ class GbpAiService
                     imagealphablending($src, true);
                     $lw = imagesx($src);
                     $lh = imagesy($src);
-                    $maxLw = 420;
-                    $maxLh = 180;
-                    $scale = min($maxLw / $lw, $maxLh / $lh, 1.0);
+                    $scale = min($logoMaxLw / $lw, $logoMaxLh / $lh, 1.0);
                     $dw = (int) ($lw * $scale);
                     $dh = (int) ($lh * $scale);
-                    imagecopyresampled($im, $src, (int) ($cx - $dw / 2), $y, 0, 0, $dw, $dh, $lw, $lh);
+                    imagecopyresampled($im, $src, (int) ($cx - $dw / 2), (int) $y, 0, 0, $dw, $dh, $lw, $lh);
                     imagedestroy($src);
-                    $y += $dh + 46;
+                    $y += $dh + 40;
                 } else {
-                    $y = $this->centeredText($im, $bold, 34, $y + 40, $dark, $name, $cx, $maxW) + 46;
+                    $y = $this->centeredText($im, $bold, 34, $y + 40, $dark, $name, $cx, $maxW) + 40;
                 }
             } else {
-                $y = $this->centeredText($im, $bold, 36, $y + 40, $dark, $name, $cx, $maxW) + 46;
+                $y = $this->centeredText($im, $bold, 36, $y + 40, $dark, $name, $cx, $maxW) + 40;
             }
 
             // Accent divider.
             imagefilledrectangle($im, (int) ($cx - 50), (int) $y, (int) ($cx + 50), (int) $y + 5, $priCol);
-            $y += 60;
+            $y += $photo !== null ? 46 : 60;
 
             // Headline (bold, wrapped).
-            $y = $this->centeredText($im, $bold, 46, $y + 50, $dark, $headline, $cx, $maxW, 66);
+            $y = $this->centeredText($im, $bold, $hlSize, $y + ($photo !== null ? 40 : 50), $dark, $headline, $cx, $maxW, $hlLine);
 
-            // Tagline.
+            // Tagline (gradient mode only — the photo panel keeps it compact).
             $tagline = trim((string) ($brand['tagline'] ?? ''));
-            if ($tagline !== '') {
+            if ($showTagline && $tagline !== '') {
                 $y = $this->centeredText($im, $reg, 24, $y + 56, $muted, $tagline, $cx, $maxW, 36);
             }
 
@@ -514,7 +611,6 @@ class GbpAiService
                 trim((string) ($brand['email'] ?? '')),
             ], fn ($v) => $v !== ''));
             if ($contact !== []) {
-                $barH = 92;
                 $barTop = $H - $m - $barH - 14;
                 $this->roundedRect($im, $pad, $barTop, $W - $pad, $barTop + $barH, 20, $priCol);
                 $line = implode('   •   ', $contact);

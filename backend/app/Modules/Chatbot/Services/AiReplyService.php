@@ -304,6 +304,17 @@ class AiReplyService
     }
 
     /**
+     * Is a paid, TEXT-capable image provider configured (Gemini or OpenAI)?
+     * Only these can render legible text/logos inside a generated graphic; the
+     * free engine cannot, so callers use it to decide whether to ask the model
+     * for a full text design or to overlay brand text themselves.
+     */
+    public function hasImageKey(): bool
+    {
+        return (bool) ($this->keyFor('gemini') || $this->keyFor('openai'));
+    }
+
+    /**
      * Generate an image from a text prompt. Uses the active provider's image
      * engine when it supports images (Gemini or OpenAI), else any available key.
      * A reference image (image-to-image) prefers Gemini. Returns a `data:` URI
