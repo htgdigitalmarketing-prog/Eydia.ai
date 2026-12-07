@@ -271,6 +271,7 @@ function AiProviderCard() {
   const [models, setModels] = useState<Record<ProviderKey, string>>({ gemini: "", anthropic: "", openai: "" });
   const [balances, setBalances] = useState<Record<ProviderKey, string>>({ gemini: "", anthropic: "", openai: "" });
   const [imageModel, setImageModel] = useState("");
+  const [openaiImageModel, setOpenaiImageModel] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -293,6 +294,7 @@ function AiProviderCard() {
         openai: ai.providers.openai.balance != null ? String(ai.providers.openai.balance) : "",
       });
       setImageModel(ai.gemini_image_model ?? "");
+      setOpenaiImageModel(ai.openai_image_model ?? "");
     } catch { /* non-super admins never render this */ }
     finally { setLoading(false); }
   }, []);
@@ -309,6 +311,7 @@ function AiProviderCard() {
         body[`${p}_balance`] = balances[p].trim() === "" ? null : Number(balances[p]);
       });
       if (imageModel.trim()) body.gemini_image_model = imageModel.trim();
+      if (openaiImageModel.trim()) body.openai_image_model = openaiImageModel.trim();
       const { ai } = await api.admin.updateAiSettings(token, body);
       setAi(ai); setIsActive(ai.is_active); setKeys({ gemini: "", anthropic: "", openai: "" });
       setMsg({ ok: true, text: "AI provider settings saved." });
@@ -393,6 +396,19 @@ function AiProviderCard() {
           <input value={imageModel} onChange={(e) => setImageModel(e.target.value)} placeholder="gemini-2.5-flash-image" />
           <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
             Must be an image-capable Gemini model (e.g. <code>gemini-2.5-flash-image</code>). The text model above can&apos;t make images.
+          </div>
+        </div>
+      )}
+      {active === "openai" && (
+        <div className="field">
+          <label>Image model <span className="muted" style={{ fontWeight: 400 }}>(for AI Studio &amp; post photos)</span></label>
+          <select value={openaiImageModel || (ai.openai_image_model ?? "gpt-image-1")} onChange={(e) => setOpenaiImageModel(e.target.value)}>
+            {(ai.openai_image_models ?? ["gpt-image-1", "dall-e-3", "dall-e-2"]).map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+          <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+            <strong>gpt-image-1</strong> needs OpenAI organization verification. If your images fail, switch to <strong>dall-e-3</strong> — it works on any funded account and keeps your images generating.
           </div>
         </div>
       )}

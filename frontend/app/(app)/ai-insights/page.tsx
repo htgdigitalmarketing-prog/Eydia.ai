@@ -193,6 +193,35 @@ export default function AiInsightsPage() {
               </div>
             </div>
 
+            {/* Per-provider image cost — Gemini / OpenAI / Claude separately */}
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 12 }}>
+              {(["gemini", "openai", "anthropic"] as const).map((p) => {
+                const meta = PROVIDER_META[p];
+                const row = data.images.by_provider?.[p];
+                const count = row?.images ?? 0;
+                return (
+                  <div key={p} className="panel" style={{ borderLeft: `3px solid ${meta.color}`, margin: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, fontWeight: 700 }}>
+                      <span style={{ color: meta.color }}>{meta.icon}</span>{meta.label}
+                    </div>
+                    {count > 0 ? (
+                      <>
+                        <div style={{ fontSize: 22, fontWeight: 800, margin: "8px 0 2px" }}>{money({ usd: row!.cost_usd, inr: row!.cost_inr })}</div>
+                        <div className="muted" style={{ fontSize: 12 }}>{num(count)} image(s) · {money({ usd: row!.per_image_usd, inr: row!.per_image_inr })}/image</div>
+                      </>
+                    ) : (
+                      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+                        {p === "anthropic" ? "Claude generates text only — no image cost." : "No images generated in this range."}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {data.images.by_model.length > 0 ? (
+              <div style={{ marginTop: 6 }}><h3 style={{ margin: "14px 0 0", fontSize: 14 }}>By image model</h3></div>
+            ) : null}
             {data.images.by_model.length > 0 ? (
               <div style={{ overflowX: "auto", marginTop: 14 }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}>

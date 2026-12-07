@@ -31,6 +31,7 @@ class AiSettingsController extends Controller
             'gemini_image_model' => ['sometimes', 'nullable', 'string', 'max:100'],
             'anthropic_model' => ['sometimes', 'nullable', 'string', 'max:100'],
             'openai_model' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'openai_image_model' => ['sometimes', 'nullable', Rule::in(AiSetting::OPENAI_IMAGE_MODELS)],
             // Keys are optional — only overwrite when a non-empty, non-masked value is sent.
             'gemini_api_key' => ['sometimes', 'nullable', 'string', 'max:500'],
             'anthropic_api_key' => ['sometimes', 'nullable', 'string', 'max:500'],
@@ -61,10 +62,15 @@ class AiSettingsController extends Controller
                 $settings->{$field} = $data[$field];
             }
         }
-        // The Gemini image model lives in meta (text and image models differ).
+        // The image models live in meta (text and image models differ).
         if (array_key_exists('gemini_image_model', $data)) {
             $meta = $settings->meta ?? [];
             $meta['gemini_image_model'] = $data['gemini_image_model'] ?: null;
+            $settings->meta = $meta;
+        }
+        if (array_key_exists('openai_image_model', $data)) {
+            $meta = $settings->meta ?? [];
+            $meta['openai_image_model'] = $data['openai_image_model'] ?: null;
             $settings->meta = $meta;
         }
         foreach (['gemini_api_key', 'anthropic_api_key', 'openai_api_key'] as $field) {
@@ -124,6 +130,8 @@ class AiSettingsController extends Controller
             'effective_provider' => $s->activeProvider(),
             'providers' => $providers,
             'gemini_image_model' => $s->geminiImageModel(),
+            'openai_image_model' => $s->openaiImageModel(),
+            'openai_image_models' => AiSetting::OPENAI_IMAGE_MODELS,
             'can_generate_images' => (bool) ($s->keyFor('gemini') || $s->keyFor('openai')),
         ];
     }

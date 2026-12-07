@@ -2121,6 +2121,8 @@ export type AiSettings = {
   effective_provider: string | null;
   providers: Record<"gemini" | "anthropic" | "openai", AiProviderInfo>;
   gemini_image_model?: string;
+  openai_image_model?: string;
+  openai_image_models?: string[];
   can_generate_images?: boolean;
 };
 export type AiSettingsUpdate = {
@@ -2128,6 +2130,7 @@ export type AiSettingsUpdate = {
   active_provider?: string | null;
   gemini_model?: string; anthropic_model?: string; openai_model?: string;
   gemini_image_model?: string;
+  openai_image_model?: string;
   gemini_api_key?: string; anthropic_api_key?: string; openai_api_key?: string;
   gemini_balance?: number | null; anthropic_balance?: number | null; openai_balance?: number | null;
 };
@@ -2176,6 +2179,14 @@ export type AiInsights = {
     calls: number;
     total: AiMoney;
     avg_per_image: AiMoney;
+    by_provider: Record<string, {
+      images: number;
+      calls: number;
+      cost_usd: number;
+      cost_inr: number;
+      per_image_usd: number;
+      per_image_inr: number;
+    }>;
     by_model: {
       provider: string;
       model: string | null;

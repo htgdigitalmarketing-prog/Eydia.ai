@@ -78,6 +78,21 @@ class AiSetting extends Model
         return $override ?: (config('services.gemini.image_model') ?: 'gemini-2.5-flash-image');
     }
 
+    /**
+     * The OpenAI image-generation model (settings override → .env → default).
+     * gpt-image-1 needs OpenAI organization verification; dall-e-3 works on any
+     * funded account, so the admin can switch here to keep images generating.
+     */
+    public function openaiImageModel(): string
+    {
+        $override = $this->meta['openai_image_model'] ?? null;
+
+        return $override ?: (config('services.openai.image_model') ?: 'gpt-image-1');
+    }
+
+    /** Allowed OpenAI image models the admin may choose in Settings. */
+    public const OPENAI_IMAGE_MODELS = ['gpt-image-1', 'dall-e-3', 'dall-e-2'];
+
     /** The forced single provider when active, else null (auto-detect from keys). */
     public function activeProvider(): ?string
     {

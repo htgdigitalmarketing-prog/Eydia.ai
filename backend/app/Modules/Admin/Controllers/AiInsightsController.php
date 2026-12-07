@@ -86,6 +86,29 @@ class AiInsightsController extends Controller
             })
             ->values();
 
+        // Per-provider image cost (Gemini / OpenAI / Claude) shown separately.
+        $imgByProviderRaw = $imgScoped()
+            ->selectRaw('provider, COUNT(*) as calls, COALESCE(SUM(images),0) as images, COALESCE(SUM(cost_micros),0) as cost')
+            ->groupBy('provider')
+            ->get()
+            ->keyBy('provider');
+
+        $imgByProvider = [];
+        foreach (AiSetting::PROVIDERS as $p) {
+            $r = $imgByProviderRaw[$p] ?? null;
+            $pImages = (int) ($r->images ?? 0);
+            $pCost = (int) ($r->cost ?? 0);
+            $pPer = $pImages > 0 ? ($pCost / 1_000_000) / $pImages : 0.0;
+            $imgByProvider[$p] = [
+                'images' => $pImages,
+                'calls' => (int) ($r->calls ?? 0),
+                'cost_usd' => round($pCost / 1_000_000, 4),
+                'cost_inr' => round(($pCost / 1_000_000) * $imgRate, 2),
+                'per_image_usd' => round($pPer, 4),
+                'per_image_inr' => round($pPer * $imgRate, 2),
+            ];
+        }
+
         $images = [
             'count' => $imgImages,
             'calls' => (int) ($imgTotals->calls ?? 0),
@@ -94,6 +117,7 @@ class AiInsightsController extends Controller
                 'usd' => round($perImageUsd, 4),
                 'inr' => round($perImageUsd * $imgRate, 2),
             ],
+            'by_provider' => $imgByProvider,
             'by_model' => $imgByModel,
         ];
 

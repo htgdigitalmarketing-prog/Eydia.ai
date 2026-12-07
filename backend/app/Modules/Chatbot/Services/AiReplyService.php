@@ -717,10 +717,10 @@ class AiReplyService
             return null;
         }
 
-        // Try the configured model first; if it is gpt-image-1 (which needs OpenAI
-        // organization verification) and fails, retry once with dall-e-3 which
-        // works on any funded account.
-        $configured = config('services.openai.image_model', 'gpt-image-1');
+        // Try the admin-chosen image model first (Settings → AI Provider); if it is
+        // gpt-image-1 (which needs OpenAI organization verification) and fails,
+        // retry with dall-e-3 / dall-e-2 which work on any funded account.
+        $configured = $this->settings()->openaiImageModel();
         $models = array_values(array_unique([$configured, 'gpt-image-1', 'dall-e-3', 'dall-e-2']));
 
         foreach ($models as $model) {
