@@ -28,6 +28,7 @@ export default function SocialPage() {
   // connect form
   const [showConnect, setShowConnect] = useState(false);
   const [connForm, setConnForm] = useState({ page_id: "", page_access_token: "" });
+  const [userTokenInput, setUserTokenInput] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [showManual, setShowManual] = useState(false);
 
@@ -136,6 +137,27 @@ export default function SocialPage() {
       const res = await api.social.pages(token, userToken);
       if (!res.pages.length) {
         setError("No Facebook Pages found. Make sure you manage at least one Page and granted permission.");
+        return;
+      }
+      setPages(res.pages);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setFbBusy(false);
+    }
+  }
+
+  // Works WITHOUT the Meta app being in Live mode: the admin pastes one User
+  // Access Token (from Graph API Explorer) and we list their Pages + IG for them.
+  async function listPagesFromToken() {
+    const token = getToken();
+    if (!token) return;
+    if (!userTokenInput.trim()) { setError("Paste a User Access Token first (steps below)."); return; }
+    setFbBusy(true); setError(null);
+    try {
+      const res = await api.social.pages(token, userTokenInput.trim());
+      if (!res.pages.length) {
+        setError("No Facebook Pages found for this token. Make sure you manage at least one Page and the token includes pages_show_list.");
         return;
       }
       setPages(res.pages);
@@ -595,6 +617,30 @@ export default function SocialPage() {
                 >
                   <span style={{ fontWeight: 800 }}>f</span> {fbBusy ? "Opening Facebook…" : "Continue with Facebook"}
                 </button>
+
+                {/* Works right now even when the Meta app isn't in Live mode. */}
+                <div style={{ marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5 }}>✅ Connect now (no Live mode needed)</div>
+                  <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 8px" }}>
+                    Paste a <b>User Access Token</b> and we&apos;ll list your Pages and auto-detect Instagram — no app review required.
+                  </p>
+                  <div className="field" style={{ marginBottom: 8 }}>
+                    <input value={userTokenInput} onChange={(e) => setUserTokenInput(e.target.value)} placeholder="Paste User Access Token (EAAG…)" />
+                  </div>
+                  <button type="button" className="btn" disabled={fbBusy} onClick={listPagesFromToken}>
+                    {fbBusy ? "Loading your Pages…" : "List my Pages"}
+                  </button>
+                  <details style={{ marginTop: 10 }}>
+                    <summary style={{ cursor: "pointer", fontSize: 12.5, color: "var(--accent)" }}>How do I get a User Access Token?</summary>
+                    <ol style={{ fontSize: 12, color: "var(--muted, #667781)", paddingLeft: 18, marginTop: 8, lineHeight: 1.7 }}>
+                      <li>Open <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>Graph API Explorer</a> and select your Meta app (top-right).</li>
+                      <li>Click <b>Get token → Get User Access Token</b>.</li>
+                      <li>Tick these permissions: <code>pages_show_list</code>, <code>pages_manage_posts</code>, <code>pages_read_engagement</code>, <code>business_management</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code>.</li>
+                      <li>Click <b>Generate Access Token</b>, approve, then copy the token and paste it above.</li>
+                      <li>Make sure your Instagram is a <b>Business/Creator</b> account linked to your Facebook Page, so it&apos;s detected automatically.</li>
+                    </ol>
+                  </details>
+                </div>
 
                 <button type="button" className="btn-ghost" style={{ marginTop: 12, fontSize: 13 }} onClick={() => setShowManual((v) => !v)}>
                   {showManual ? "Hide manual option" : "Advanced: enter Page ID & token manually"}
