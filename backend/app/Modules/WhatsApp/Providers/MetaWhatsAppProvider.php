@@ -334,8 +334,20 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
             $error = $json['error'] ?? [];
             $code = isset($error['code']) ? (int) $error['code'] : null;
 
+            // For Meta's generic/ambiguous error codes, our mapped message is
+            // necessarily vague ("the request was invalid"). Append Meta's own
+            // explanation so the business user can see the REAL cause — e.g. a
+            // recipient number missing its country code, or a template parameter
+            // that doesn't match the approved template — instead of a dead end.
+            $userMessage = MetaErrorMapper::message($code);
+            $generic = $code === null || in_array($code, [0, 100, 131000, 131008, 131009, 131044], true);
+            $detail = $error['error_data']['details'] ?? $error['message'] ?? null;
+            if ($generic && is_string($detail) && $detail !== '' && stripos($userMessage, $detail) === false) {
+                $userMessage = rtrim($userMessage, '.') . '. Meta: ' . $detail;
+            }
+
             throw new WhatsAppApiException(
-                userMessage: MetaErrorMapper::message($code),
+                userMessage: $userMessage,
                 metaCode: $code,
                 httpStatus: MetaErrorMapper::httpStatus($code),
                 raw: $json,
