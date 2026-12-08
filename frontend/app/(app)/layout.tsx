@@ -263,12 +263,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <UpgradeModal />
-        {/* First-time setup walkthrough. Paid customers are guided through every
-            dashboard their plan unlocks; free/no-plan users are still guided
-            through the free GBP flow (connect → sync → choose a location). */}
+        {/* First-time setup walkthrough. Each customer is guided through the ONE
+            product they registered for — Google Business Profile (connect → sync
+            → choose a location → sync profile) or WhatsApp (connect → register) —
+            never both. Free/no-plan users fall back to the free GBP flow. */}
         {!user.is_super_admin && !user.is_bdm && !impersonating && (
           <SetupGuide
-            planFeatures={user.plan_features && user.plan_features.length > 0 ? user.plan_features : ["dash_gbp"]}
+            planFeatures={user.plan_features}
             accountKey={user.id}
             enabled
           />

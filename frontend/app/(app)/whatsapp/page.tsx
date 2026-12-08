@@ -392,7 +392,7 @@ export default function WhatsAppPage() {
                   </span>
                   <span style={{ flex: 1.6, textAlign: "right", display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     {!n.is_registered && !n.coexistence && (
-                      <button className="btn-mini" style={{ background: "#ff9800", color: "#fff", border: "none" }} onClick={() => { setRegId(regId === n.id ? null : n.id); setRegPin(""); setNotice(null); }}>Register</button>
+                      <button data-tour="wa-register" className="btn-mini" style={{ background: "#ff9800", color: "#fff", border: "none" }} onClick={() => { setRegId(regId === n.id ? null : n.id); setRegPin(""); setNotice(null); }}>Register</button>
                     )}
                     <button className="btn-mini" onClick={() => { setSendId(sendId === n.id ? null : n.id); setSendTo(""); setNotice(null); }}>Send test</button>
                     <button className="btn-mini" onClick={() => subscribeApp(n.id)} title="Subscribe the app to this WhatsApp Business Account — fixes Meta #200 'no permission to send'">Enable sending</button>
