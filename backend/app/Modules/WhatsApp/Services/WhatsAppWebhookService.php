@@ -12,6 +12,7 @@ use App\Models\WebhookLog;
 use App\Models\WhatsappPhoneNumber;
 use App\Modules\WhatsApp\Contracts\WhatsAppProviderInterface;
 use App\Modules\WhatsApp\Services\WhatsAppProviderFactory;
+use App\Modules\WhatsApp\Support\MetaErrorMapper;
 use App\Support\Services\BaseService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -291,7 +292,7 @@ class WhatsAppWebhookService extends BaseService
                 'pricing_model' => $statusData['pricing']['pricing_model'] ?? null,
                 'billable' => $statusData['pricing']['billable'] ?? false,
                 'error_code' => $statusData['errors'][0]['code'] ?? null,
-                'error_message' => $statusData['errors'][0]['title'] ?? null,
+                'error_message' => $this->errorMessageFrom($statusData),
             ]);
         }
 
@@ -314,7 +315,7 @@ class WhatsAppWebhookService extends BaseService
                 'failed' => $updates = array_merge($updates, [
                     'failed_at' => $timestamp,
                     'error_code' => $statusData['errors'][0]['code'] ?? null,
-                    'error_message' => $statusData['errors'][0]['title'] ?? null,
+                    'error_message' => $this->errorMessageFrom($statusData),
                 ]),
                 default => null,
             };
@@ -323,6 +324,26 @@ class WhatsAppWebhookService extends BaseService
         }
 
         $this->log($event, 'info', 'status.updated', "Status {$statusName} for wamid: {$wamid}");
+    }
+
+    /**
+     * A clear, actionable failure message from a Meta delivery-status error. Uses
+     * our mapped message when we interpret the code (e.g. 131042 billing/payment),
+     * otherwise Meta's own title/message, so users see "add a payment method in
+     * Meta" instead of the raw "Business eligibility payment issue".
+     *
+     * @param  array<string,mixed>  $statusData
+     */
+    private function errorMessageFrom(array $statusData): ?string
+    {
+        $err = $statusData['errors'][0] ?? null;
+        if (! $err) {
+            return null;
+        }
+        $code = isset($err['code']) ? (int) $err['code'] : null;
+
+        return MetaErrorMapper::mappedMessage($code)
+            ?? ($err['error_data']['details'] ?? $err['title'] ?? $err['message'] ?? null);
     }
 
     private function guessExtension(?string $mime, string $fallbackType): string

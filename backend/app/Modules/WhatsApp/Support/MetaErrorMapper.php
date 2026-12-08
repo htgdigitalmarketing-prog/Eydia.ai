@@ -38,11 +38,23 @@ class MetaErrorMapper
         80007  => ['WhatsApp rate limit reached. Please slow down and try again.', 429],
         130429 => ['WhatsApp rate limit reached. Please slow down and try again.', 429],
         131031 => ['This WhatsApp account has been restricted by Meta.', 403],
+        // Billing / eligibility: Meta won't send until the WhatsApp Business
+        // Account has a working payment method. The business owner must fix this
+        // in Meta Business Manager — the app cannot bypass it.
+        131042 => ['Your WhatsApp Business Account has a billing/payment issue on Meta, so messages can\'t be sent. In Meta Business Manager open WhatsApp Manager → Account tools → Billing & payments and add or fix a valid payment method (debit/credit card), then retry.', 402],
+        131044 => ['The message could not be sent. Please try again in a little while.', 422],
+        131049 => ['WhatsApp limited this message to protect user experience (too many marketing messages to this user recently). Try again later.', 429],
     ];
 
     public static function message(?int $code): string
     {
         return self::MAP[$code][0] ?? 'The WhatsApp request could not be completed. Please try again.';
+    }
+
+    /** The mapped message for a code, or null when the code isn't one we interpret. */
+    public static function mappedMessage(?int $code): ?string
+    {
+        return $code !== null && isset(self::MAP[$code]) ? self::MAP[$code][0] : null;
     }
 
     public static function httpStatus(?int $code): int

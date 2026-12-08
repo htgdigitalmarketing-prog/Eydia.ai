@@ -147,12 +147,17 @@ class BulkSendController extends Controller
 
     /**
      * The tenant's active number's live Meta messaging limit (unique customers it
-     * can start a conversation with per rolling 24h). Falls back to 1,000 when the
-     * tier can't be read, and treats "unlimited" as a very high ceiling.
+     * can start a conversation with per rolling 24h). When the tier IS known we cap
+     * at exactly that allowance (so e.g. a 10K number can send its full 10,000).
+     * When the tier can't be read we do NOT impose a low cap — we let the batch
+     * through up to the structural ceiling and let Meta enforce the real limit,
+     * rather than artificially blocking at 1,000. "Unlimited" → the structural max.
      */
     private function messagingLimit(int $tenantId): int
     {
-        $fallback = 1000;
+        // No artificial cap when the tier is unknown — match whatever the
+        // customer's own WhatsApp Business account actually allows.
+        $fallback = 200000;
         try {
             // Same number the bulk send will actually use.
             $phone = WhatsappPhoneNumber::withoutGlobalScopes()
@@ -179,9 +184,9 @@ class BulkSendController extends Controller
                 'TIER_10K' => 10000,
                 'TIER_100K' => 100000,
                 'TIER_UNLIMITED' => 200000,
-                // Meta leaves the tier blank until a number has sent enough — an
-                // approved number is at least the standard 250 tier; keep the old
-                // 1,000 allowance so nothing regresses.
+                // Meta leaves the tier blank until a number has sent enough. Don't
+                // block at a low number in that case — allow the full batch and let
+                // Meta's own per-message limit decide what actually goes out.
                 default => $fallback,
             };
         } catch (\Throwable $e) {
