@@ -38,35 +38,6 @@ class BulkSendService extends BaseService
 
     public function __construct(private readonly WhatsAppMessageService $messages) {}
 
-    /**
-     * Normalise a phone number to the digits WhatsApp expects: country code +
-     * national number, no plus, no spaces. A bare local number gets the default
-     * country code prepended; a national-format number (leading 0, or 00 intl
-     * prefix) is cleaned up. Returns null when it can't be made into a plausible
-     * E.164 number (8–15 digits).
-     */
-    public function normalizeMsisdn(string $raw, string $defaultCc = '91'): ?string
-    {
-        $n = preg_replace('/\D/', '', $raw);
-        if ($n === '' || $n === null) {
-            return null;
-        }
-        // Strip an international call prefix: "0094…" / "0091…" → "94…"/"91…".
-        if (str_starts_with($n, '00')) {
-            $n = substr($n, 2);
-        }
-        // National trunk prefix on a local number: "0" + 10 digits → drop the 0.
-        if (strlen($n) === 11 && $n[0] === '0') {
-            $n = substr($n, 1);
-        }
-        // Bare local number (no country code) → prepend the default one.
-        if (strlen($n) === 10) {
-            $n = $defaultCc . $n;
-        }
-
-        return (strlen($n) >= 10 && strlen($n) <= 15) ? $n : null;
-    }
-
     public function send(int $tenantId, int $userId, array $numbers, string $template, string $language, array $components = []): BulkSend
     {
         // Prefer the default active number; fall back to ANY active number.
@@ -82,29 +53,17 @@ class BulkSendService extends BaseService
             ]);
         }
 
-        // Country code to assume for recipients entered without one. Meta's Cloud
-        // API rejects a bare local number (e.g. a 10-digit "8766221833") with a
-        // generic "invalid parameter" (code 100) — the #1 cause of failed sends.
-        // Derive the default from the SENDER's own number (everything before its
-        // last 10 digits), falling back to India (91).
-        $senderDigits = preg_replace('/\D/', '', (string) $phone->display_phone_number);
-        $defaultCc = strlen($senderDigits) > 10 ? substr($senderDigits, 0, -10) : '91';
-
         $numbers = collect($numbers)
-            ->map(fn ($n) => $this->normalizeMsisdn((string) $n, $defaultCc))
-            ->filter()
+            ->map(fn ($n) => preg_replace('/\D/', '', $n))
+            ->filter(fn ($n) => strlen($n) >= 10 && strlen($n) <= 15)
             ->unique()
             ->values()
             ->all();
 
         // Drop black-listed numbers so opted-out users are never messaged.
-        // Normalise the blacklist the same way so comparison is apples-to-apples
-        // (a number saved as a bare local one still blocks its +CC form).
         $blocked = BlacklistEntry::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->pluck('phone')
-            ->map(fn ($n) => $this->normalizeMsisdn((string) $n, $defaultCc))
-            ->filter()
             ->all();
         if (! empty($blocked)) {
             $numbers = array_values(array_diff($numbers, $blocked));
@@ -309,12 +268,6 @@ class BulkSendService extends BaseService
         $bodyText = $this->renderBody($bulkSend);
         $headerImage = $this->resolveHeaderImage($bulkSend, $phone);
 
-        // Default country code from the sender, so a recipient saved as a bare
-        // local number (e.g. from an older send, before normalisation) is still
-        // corrected here before it goes to Meta.
-        $senderDigits = preg_replace('/\D/', '', (string) $phone->display_phone_number);
-        $defaultCc = strlen($senderDigits) > 10 ? substr($senderDigits, 0, -10) : '91';
-
         while ($deadline === null || microtime(true) < $deadline) {
             $recipient = BulkSendRecipient::where('bulk_send_id', $bulkSend->id)
                 ->where('status', 'pending')
@@ -325,35 +278,21 @@ class BulkSendService extends BaseService
                 break;
             }
 
-            $to = $this->normalizeMsisdn((string) $recipient->phone, $defaultCc);
-            if ($to === null) {
-                $recipient->update([
-                    'status' => 'failed',
-                    'error_message' => 'This phone number is not valid. Enter a full number with country code (e.g. 919876543210).',
-                ]);
-                $this->syncProgress($bulkSend);
-                usleep(50000);
-                continue;
-            }
-
             try {
                 $result = $this->messages->sendTemplate(
                     $phone,
-                    $to,
+                    $recipient->phone,
                     $bulkSend->template_name,
                     $bulkSend->language,
                     $bulkSend->components ?? [],
                 );
                 $wamid = $this->messages->wamid($result);
-                // Persist the normalised number so the saved record, inbox chat
-                // and any later retry all use the exact wa_id Meta accepted.
                 $recipient->update([
                     'status' => 'sent',
-                    'phone' => $to,
                     'wamid' => $wamid,
                     'sent_at' => now(),
                 ]);
-                $this->mirrorToInbox($bulkSend, $phone, $to, $bodyText, $headerImage, $wamid);
+                $this->mirrorToInbox($bulkSend, $phone, $recipient->phone, $bodyText, $headerImage, $wamid);
             } catch (\Throwable $e) {
                 $recipient->update([
                     'status' => 'failed',
