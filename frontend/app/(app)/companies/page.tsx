@@ -225,6 +225,19 @@ export default function CompaniesPage() {
     }
   }
 
+  async function toggleLeadFlow(c: Company) {
+    const token = getToken();
+    if (!token) return;
+    const next = !c.lead_flow_enabled;
+    try {
+      const res = await api.admin.setLeadFlow(token, c.id, next);
+      setCompanies((prev) => prev.map((x) => (x.id === c.id ? { ...x, lead_flow_enabled: res.lead_flow_enabled } : x)));
+      flash(res.message);
+    } catch (err) {
+      setError((err as ApiError).message);
+    }
+  }
+
   async function topUpCredits(c: Company) {
     const token = getToken();
     if (!token) return;
@@ -403,6 +416,13 @@ export default function CompaniesPage() {
                       <button className="btn-mini" onClick={() => openEdit(c)}>Edit</button>
                       <button className="btn-mini" onClick={() => openUsers(c)}>Users</button>
                       <button className="btn-mini" onClick={() => topUpCredits(c)}>+ Credits</button>
+                      <button className="btn-mini" title="Give this company the one-click GBP Lead Automation WhatsApp funnel (shown on their Chatbot page)"
+                        style={c.lead_flow_enabled
+                          ? { background: "#16a34a", color: "#fff", border: "none" }
+                          : { color: "var(--accent)", border: "1px solid var(--accent)" }}
+                        onClick={() => toggleLeadFlow(c)}>
+                        ⚡ Lead Automation: {c.lead_flow_enabled ? "ON" : "OFF"}
+                      </button>
                       <button className="btn-mini" onClick={() => toggleCompany(c)}>{c.status === "suspended" ? "Reactivate" : "Suspend"}</button>
                       <button className="btn-mini" style={{ color: "#c53030" }} onClick={() => removeCompany(c)}>Delete</button>
                     </div>

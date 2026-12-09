@@ -530,6 +530,10 @@ export const api = {
     setLocationLimit: (token: string, id: string, location_limit: number | "unlimited" | null) =>
       request<{ message: string; location_limit_override: number | null; location_limit_effective: number | null }>(
         `/admin/companies/${id}/location-limit`, { method: "POST", body: { location_limit }, token }),
+    // Turn the one-click GBP Lead Automation funnel ON/OFF for a company.
+    setLeadFlow: (token: string, id: string, enabled: boolean) =>
+      request<{ message: string; lead_flow_enabled: boolean }>(
+        `/admin/companies/${id}/lead-flow`, { method: "POST", body: { enabled }, token }),
     // Reset a company's connected GBP locations back to 0 (frees all slots).
     resetLocations: (token: string, id: string) =>
       request<{ message: string; freed: number; location_limit_effective: number | null }>(
@@ -1445,6 +1449,7 @@ export type Company = {
   agents_limit?: number | null; // null = unlimited
   location_limit_override?: number | null; // null = none set, -1 = unlimited, else int
   location_limit_effective?: number | null; // null = unlimited (override or plan)
+  lead_flow_enabled?: boolean; // GBP Lead Automation funnel available to this company
   trial_ends_at: string | null;
   created_at: string | null;
 };

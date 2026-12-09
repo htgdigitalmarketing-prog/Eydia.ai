@@ -56,6 +56,8 @@ class CompanyController extends Controller
                     // and the effective limit actually in force (override or plan).
                     'location_limit_override' => $override,     // null | -1 (unlimited) | int
                     'location_limit_effective' => $slots->limit($t->id), // null = unlimited
+                    // Per-company switch for the one-click "GBP Lead Automation" funnel.
+                    'lead_flow_enabled' => (bool) ($t->settings['lead_flow_enabled'] ?? false),
                     'trial_ends_at' => $t->trial_ends_at?->toIso8601String(),
                     'created_at' => $t->created_at?->toIso8601String(),
                 ];
@@ -113,6 +115,33 @@ class CompanyController extends Controller
         $this->setTenantPlan($tenant->id, $planId);
 
         return $this->ok(['message' => 'Plan assigned.']);
+    }
+
+    /**
+     * Super admin turns the one-click "GBP Lead Automation" funnel ON/OFF for a
+     * company. When ON, that account sees the card on its Chatbot page and can
+     * install it — no .env email allowlist edit needed. Body: { enabled: bool }.
+     */
+    public function setLeadFlow(Request $request, string $uuid): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+        $tenant = $this->findTenant($uuid);
+
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        $settings = $tenant->settings ?? [];
+        if ($enabled) {
+            $settings['lead_flow_enabled'] = true;
+        } else {
+            unset($settings['lead_flow_enabled']);
+        }
+        $tenant->update(['settings' => $settings]);
+
+        return $this->ok([
+            'message' => 'GBP Lead Automation ' . ($enabled ? 'enabled' : 'disabled') . ' for this company.',
+            'lead_flow_enabled' => $enabled,
+        ]);
     }
 
     /**

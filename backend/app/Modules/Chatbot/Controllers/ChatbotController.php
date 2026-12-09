@@ -95,10 +95,24 @@ class ChatbotController extends Controller
      * (welcome → free GBP check → book demo / send details, with CRM tagging).
      * Idempotent: re-running refreshes the same flow.
      */
-    /** Whether the signed-in user's email is allowed the GBP lead automation. */
+    /** Whether this account may see & install the GBP lead automation. */
     private function leadFlowAllowed(Request $request): bool
     {
-        $email = strtolower((string) $request->user()?->email);
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        // Preferred: a per-company switch the super admin flips from the Companies
+        // page (stored on the tenant). Works for the account directly and while
+        // the admin is viewing that account ("view as").
+        $tenant = \App\Models\Tenant::find($user->tenant_id);
+        if ($tenant && ! empty($tenant->settings['lead_flow_enabled'])) {
+            return true;
+        }
+
+        // Backward-compatible email allowlist (config / LEAD_FLOW_EMAILS in .env).
+        $email = strtolower((string) $user->email);
 
         return $email !== '' && in_array($email, (array) config('features.lead_flow_emails', []), true);
     }

@@ -19,6 +19,8 @@ Route::prefix('admin')->middleware('super_admin')->group(function () {
     Route::get('/payments', [CompanyController::class, 'payments']);
     Route::post('/companies/{uuid}/plan', [CompanyController::class, 'assignPlan']);
     Route::post('/companies/{uuid}/location-limit', [CompanyController::class, 'setLocationLimit']);
+    // Turn the one-click GBP Lead Automation funnel ON/OFF for a company.
+    Route::post('/companies/{uuid}/lead-flow', [CompanyController::class, 'setLeadFlow']);
     // Reset a company's connected GBP locations back to 0 (frees all slots).
     Route::post('/companies/{uuid}/reset-locations', [CompanyController::class, 'resetLocations']);
     // "View as" — open a company's dashboard from the admin panel.
