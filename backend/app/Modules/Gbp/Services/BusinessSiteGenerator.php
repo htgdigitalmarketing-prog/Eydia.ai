@@ -162,6 +162,22 @@ class BusinessSiteGenerator
 
         $query = urlencode(trim(($loc->name ?: '') . ' ' . ($loc->address ?: '')));
 
+        // Landing-page copy (tagline + about + services) written from the real
+        // business facts, so the generated site is a proper marketing landing
+        // page — not a Google health report.
+        $reviewSnippets = array_values(array_filter(array_map(
+            fn ($r) => is_array($r) ? (string) ($r['comment'] ?? '') : '',
+            array_slice($reviews, 0, 4)
+        )));
+        $copy = $this->landingContent(
+            (string) ($loc->name ?: 'Business'),
+            (string) ($loc->category ?: ''),
+            (string) ($loc->address ?: ''),
+            round((float) $loc->rating, 1),
+            (int) $loc->review_count,
+            $reviewSnippets
+        );
+
         return [
             'name' => $loc->name,
             'category' => $loc->category,
@@ -172,10 +188,69 @@ class BusinessSiteGenerator
             'review_count' => (int) $loc->review_count,
             'is_verified' => (bool) $loc->is_verified,
             'maps_url' => "https://www.google.com/maps/search/?api=1&query={$query}",
+            'tagline' => $copy['tagline'] ?? '',
+            'about' => $copy['about'] ?? '',
+            'services' => array_values($copy['services'] ?? []),
             'reviews' => $reviews,
             'photos' => $photos,
-            'report' => $this->health->compute(),
+            // No health report on the public site — it's a customer-facing
+            // landing page, not an internal audit.
+            'report' => ['score' => 0, 'grade' => '', 'sub_scores' => [], 'actions' => []],
             'generated_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * AI-written landing-page copy for a real Google business, seeded with its
+     * actual category, location and review sentiment. Falls back to clean
+     * defaults when AI is unavailable so a site is always produced.
+     *
+     * @param  array<int,string>  $reviewSnippets
+     * @return array{tagline:string, about:string, services:array<int,string>}
+     */
+    private function landingContent(string $name, string $category, string $address, float $rating, int $reviewCount, array $reviewSnippets): array
+    {
+        $facts = "Business name: \"{$name}\".";
+        if ($category !== '') { $facts .= " Category: \"{$category}\"."; }
+        if ($address !== '') { $facts .= " Location: \"{$address}\"."; }
+        if ($rating > 0) { $facts .= " Google rating: {$rating} from {$reviewCount} reviews."; }
+        if ($reviewSnippets !== []) {
+            $facts .= ' Example customer reviews: "' . implode('" | "', array_slice($reviewSnippets, 0, 3)) . '".';
+        }
+
+        $system = 'You are a web copywriter building a marketing landing page for a local business. Return ONLY JSON.';
+        $user = $facts . ' Write the landing-page content. Return '
+            . '{"tagline":"a short punchy hero tagline (max 10 words, no business name)",'
+            . '"about":"2 short paragraphs (about 500-700 characters) describing the business, what it offers and why customers trust it — warm, professional, plain text, based on the facts above",'
+            . '"services":["5-6 key services or offerings, 2-4 words each, relevant to the category"]}.';
+
+        $raw = $this->ai->classify($system, [['role' => 'user', 'content' => $user]]);
+        $parsed = null;
+        if ($raw) {
+            $s = strpos($raw, '{');
+            $e = strrpos($raw, '}');
+            if ($s !== false && $e !== false && $e > $s) {
+                $parsed = json_decode(substr($raw, $s, $e - $s + 1), true);
+            }
+        }
+
+        if (! is_array($parsed) || empty($parsed['about'])) {
+            $cat = $category !== '' ? $category : 'business';
+            return [
+                'tagline' => 'Trusted ' . $cat . ' you can count on',
+                'about' => "{$name} is a trusted {$cat}" . ($address !== '' ? " serving {$address}" : '') . '. '
+                    . 'We focus on quality, reliability and friendly service for every customer. '
+                    . 'Get in touch today to see how we can help you.',
+                'services' => [],
+            ];
+        }
+
+        $clean = fn ($v) => array_values(array_filter(array_map(fn ($x) => trim((string) $x), is_array($v) ? $v : [])));
+
+        return [
+            'tagline' => trim((string) ($parsed['tagline'] ?? '')),
+            'about' => trim((string) $parsed['about']),
+            'services' => array_slice($clean($parsed['services'] ?? []), 0, 8),
         ];
     }
 

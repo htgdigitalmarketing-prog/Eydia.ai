@@ -61,6 +61,10 @@ function ImagesTab() {
   // bare prompt — a clearer add-photo interface.
   const [postModal, setPostModal] = useState<AiMediaItem | null>(null);
   const [caption, setCaption] = useState("");
+  // How to publish the generated image to Google: as an update "post", or into
+  // the business "photo" gallery — now, or scheduled for a future date/time.
+  const [postMode, setPostMode] = useState<"post" | "photo">("post");
+  const [scheduleAt, setScheduleAt] = useState("");
 
   const activeLoc = getActiveLocationId() ?? undefined;
 
@@ -71,28 +75,44 @@ function ImagesTab() {
     setError(null);
     // Prefer the AI-suggested caption (a real post caption) over the image prompt.
     setCaption(suggestedCaption || m.prompt);
+    setPostMode("post");
+    setScheduleAt("");
     setPostModal(m);
   }
 
-  // Publish the composed image + caption to the active Google Business Profile.
+  // Publish (or schedule) the composed image to the active Google Business
+  // Profile — either as an update post or into the photo gallery.
   async function doPost() {
     const token = getToken();
     const m = postModal;
     if (!token || !m || !m.image_data || !activeLoc) return;
     const text = caption.trim();
-    if (!text) { setError("Add a caption for your post."); return; }
+    if (postMode === "post" && !text) { setError("Add a caption for your post."); return; }
+    const scheduled = scheduleAt ? new Date(scheduleAt).toISOString() : null;
+    if (scheduled && new Date(scheduled).getTime() <= Date.now()) { setError("Pick a schedule time in the future."); return; }
     setPostingId(m.id);
     setError(null);
     setNotice(null);
     try {
-      const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: text, type: "STANDARD", image_url: m.image_data });
-      try {
-        await api.gbp.publishPost(token, post.id);
-        setNotice("✅ Posted to your Google Business Profile!");
-      } catch {
-        setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”.");
+      if (postMode === "photo") {
+        const { photo } = await api.gbp.createPhoto(token, { location: activeLoc, image_url: m.image_data, caption: text || null, schedule_at: scheduled });
+        if (scheduled) {
+          setNotice(`🗓️ Photo scheduled for ${new Date(scheduled).toLocaleString()}.`);
+        } else {
+          try { await api.gbp.publishPhoto(token, photo.id); setNotice("✅ Photo added to your Google Business Profile!"); }
+          catch { setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”."); }
+        }
+      } else {
+        const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: text, type: "STANDARD", image_url: m.image_data, schedule_at: scheduled });
+        if (scheduled) {
+          setNotice(`🗓️ Post scheduled for ${new Date(scheduled).toLocaleString()}.`);
+        } else {
+          try { await api.gbp.publishPost(token, post.id); setNotice("✅ Posted to your Google Business Profile!"); }
+          catch { setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”."); }
+        }
       }
       setPostModal(null);
+      setScheduleAt("");
     } catch (err) {
       setError((err as ApiError).message);
     } finally {
@@ -282,7 +302,7 @@ function ImagesTab() {
           style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.5)", zIndex: 5000, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "6vh 16px" }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--card, #fff)", borderRadius: 16, width: "min(520px,100%)", maxHeight: "88vh", overflowY: "auto", boxShadow: "0 24px 60px rgba(0,0,0,.3)" }}>
             <div style={{ padding: "15px 18px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>📤 Post to Google Business Profile</div>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>📤 Add to Google Business Profile</div>
               <button className="btn-mini" disabled={!!postingId} onClick={() => setPostModal(null)}>✕</button>
             </div>
             <div style={{ padding: 18 }}>
@@ -290,16 +310,47 @@ function ImagesTab() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={postModal.image_data} alt="post" style={{ width: "100%", borderRadius: 12, display: "block", border: "1px solid var(--border)" }} />
               )}
+
+              {/* Choose how to publish: as an update Post, or into the Photo gallery. */}
+              <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                <button type="button" onClick={() => setPostMode("post")} disabled={!!postingId}
+                  style={{ flex: 1, padding: "9px 10px", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer",
+                    border: `1px solid ${postMode === "post" ? "var(--accent)" : "var(--border)"}`,
+                    background: postMode === "post" ? "var(--accent)" : "var(--card,#fff)", color: postMode === "post" ? "#fff" : "var(--text)" }}>
+                  📢 Post (update)
+                </button>
+                <button type="button" onClick={() => setPostMode("photo")} disabled={!!postingId}
+                  style={{ flex: 1, padding: "9px 10px", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer",
+                    border: `1px solid ${postMode === "photo" ? "var(--accent)" : "var(--border)"}`,
+                    background: postMode === "photo" ? "var(--accent)" : "var(--card,#fff)", color: postMode === "photo" ? "#fff" : "var(--text)" }}>
+                  🖼️ Photo (gallery)
+                </button>
+              </div>
+
               <div className="field" style={{ marginTop: 14 }}>
-                <label>Caption</label>
+                <label>Caption {postMode === "photo" && <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>}</label>
                 <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} maxLength={1490}
-                  placeholder="Write a caption for your Google post…"
+                  placeholder={postMode === "photo" ? "Optional caption for this photo…" : "Write a caption for your Google post…"}
                   style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, fontFamily: "inherit", resize: "vertical" }} />
               </div>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
+
+              {/* Schedule for later (optional). Empty = publish now. */}
+              <div className="field" style={{ marginTop: 4 }}>
+                <label>🗓️ Schedule for later <span className="muted" style={{ fontWeight: 400 }}>(optional — leave empty to post now)</span></label>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)}
+                    min={new Date(Date.now() + 5 * 60000).toISOString().slice(0, 16)}
+                    style={{ flex: "1 1 220px", minWidth: 0, padding: "9px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14, background: "var(--card)", color: "var(--text)" }} />
+                  {scheduleAt && <button type="button" className="btn-mini" disabled={!!postingId} onClick={() => setScheduleAt("")}>Clear</button>}
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10 }}>
                 <button className="btn-mini" disabled={!!postingId} onClick={() => setPostModal(null)}>Cancel</button>
-                <button className="btn" style={{ width: "auto", padding: "9px 18px" }} disabled={!!postingId || !caption.trim()} onClick={doPost}>
-                  {postingId ? "Posting…" : "Post to Google"}
+                <button className="btn" style={{ width: "auto", padding: "9px 18px" }} disabled={!!postingId || (postMode === "post" && !caption.trim())} onClick={doPost}>
+                  {postingId ? "Working…"
+                    : scheduleAt ? (postMode === "photo" ? "🗓️ Schedule photo" : "🗓️ Schedule post")
+                    : (postMode === "photo" ? "🖼️ Add photo now" : "📢 Post now")}
                 </button>
               </div>
             </div>

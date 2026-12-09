@@ -282,6 +282,20 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
         onClick={() => setSwitchPopup(true)}>
         🔁 Switch Profile
       </button>
+      {/* Open the ACTIVE business on Google so the client can see their live
+          listing. Built from the active location's name + address — always
+          resolves to the right Google Business Profile. */}
+      {activeId && (() => {
+        const al = allLocs.find((l) => l.id === activeId);
+        const query = encodeURIComponent([al?.name, al?.address].filter(Boolean).join(", ") || activeName);
+        return (
+          <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener noreferrer"
+            title="View this business on Google (opens your live Google Business Profile)"
+            style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto", background: "var(--card,#fff)", color: "#1a73e8", border: "1px solid #1a73e8", boxShadow: "none", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            🌐 View Google Profile
+          </a>
+        );
+      })()}
       {/* ONE prominent Sync button. */}
       <button
         onClick={onSync}
@@ -1457,9 +1471,9 @@ function WebsiteTab({ hasLocations }: { hasLocations: boolean }) {
   if (loading) return <div className="panel" style={{ padding: 28, textAlign: "center" }}><span className="muted">Loading…</span></div>;
 
   const features = [
-    { icon: "🔍", t: "Profile rewrite", s: "SEO with your top keywords" },
+    { icon: "✍️", t: "AI-written copy", s: "Tagline, about & services" },
     { icon: "⭐", t: "Live reviews", s: "Your Google reviews, embedded" },
-    { icon: "📊", t: "Health report", s: "Full GBP score & action plan" },
+    { icon: "📍", t: "Map & location", s: "Directions built in" },
     { icon: "📞", t: "Call & directions", s: "One-tap buttons for customers" },
     { icon: "🖼️", t: "Photo gallery", s: "Your published GBP photos" },
     { icon: "🌐", t: "Live shareable URL", s: "Send it anywhere in seconds" },
@@ -1472,7 +1486,7 @@ function WebsiteTab({ hasLocations }: { hasLocations: boolean }) {
           <div>
             <h2 style={{ margin: 0, fontSize: 22, color: "#fff" }}>⚡ Instant Business Website</h2>
             <p style={{ margin: "6px 0 0", fontSize: 14, opacity: .95, maxWidth: 560 }}>
-              Generate a ready-to-share website from your Google Business Profile — profile, reviews, photos and a full health report — live in seconds.
+              Generate a ready-to-share landing page from your Google Business Profile — AI-written hero, about &amp; services, your live reviews and photos — ready in seconds.
             </p>
           </div>
           <button className="lph-btn lph-btn-white lph-btn-lg" style={{ background: "#fff", color: "#3a44c0", border: "none", borderRadius: 12, padding: "13px 22px", fontWeight: 700, cursor: "pointer" }}

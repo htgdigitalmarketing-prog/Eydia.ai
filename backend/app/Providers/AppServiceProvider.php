@@ -53,8 +53,11 @@ class AppServiceProvider extends ServiceProvider
             $phoneKey = $digits !== '' ? substr($digits, -10) : $request->ip();
 
             return [
-                Limit::perMinute(6)->by('otp-phone:' . $phoneKey),
-                Limit::perMinute(40)->by('otp-ip:' . $request->ip()),
+                // Generous: one person often sends an OTP, mistypes the code a
+                // couple of times and resends — all of which hit this limiter.
+                // A tight cap showed them "too many attempts" on a normal login.
+                Limit::perMinute(20)->by('otp-phone:' . $phoneKey),
+                Limit::perMinute(120)->by('otp-ip:' . $request->ip()),
             ];
         });
     }

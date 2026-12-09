@@ -28,11 +28,6 @@ class BusinessSiteRenderer
         $about = trim((string) ($d['about'] ?? ''));
         $services = array_values(array_filter((array) ($d['services'] ?? [])));
 
-        $report = $d['report'] ?? ['score' => 0, 'grade' => '', 'sub_scores' => [], 'actions' => []];
-        $score = (int) ($report['score'] ?? 0);
-        $grade = $this->e($report['grade'] ?? '');
-        $scoreColor = $score >= 75 ? '#22c55e' : ($score >= 50 ? '#f59e0b' : '#ef4444');
-
         $ctas = '<a class="btn btn-grad" href="' . $this->telHref($phone) . '">📞 Call now</a>'
             . '<a class="btn btn-ghost" href="' . $mapsUrl . '" target="_blank" rel="noopener">🧭 Directions</a>';
         if ($website !== '') {
@@ -40,31 +35,15 @@ class BusinessSiteRenderer
         }
 
         $stars = $this->stars($rating);
-        $ring = $this->scoreRing($score, $scoreColor);
-        $subScores = $this->subScores($report['sub_scores'] ?? []);
-        $actions = $this->actions($report['actions'] ?? []);
         $gallery = $this->gallery($d['photos'] ?? []);
         $reviews = $this->reviews($d['reviews'] ?? []);
 
-        // Lead sites (built from a name only) show an About + Services section
-        // in place of the Google health report; GBP sites keep the report.
-        $aboutSection = $this->aboutSection($about, $services);
-        $mainSection = $isLead
-            ? $aboutSection
-            : <<<SEC
-  <section class="report"><div class="wrap">
-    <div class="sec-title">Google Business Profile</div>
-    <h2>Your Business Health Report</h2>
-    <div class="card"><div class="report-grid">
-      <div class="ring-wrap">{$ring}<div class="ring-label">{$grade}</div></div>
-      <div class="subs">{$subScores}</div>
-    </div>
-    {$actions}
-    </div>
-  </div></section>
-SEC;
+        // Both lead sites and GBP sites now render as a clean marketing landing
+        // page (hero → About + Services → gallery → reviews) — no internal
+        // Google health report on the public, customer-facing page.
+        $mainSection = $this->aboutSection($about, $services);
 
-        $pageTitle = $isLead ? trim("{$name} — {$category}", ' —') : "{$name} — Google Business Profile";
+        $pageTitle = trim("{$name} — {$category}", ' —');
         $metaDesc = $isLead
             ? $this->e(trim("{$name} — {$category}. " . mb_substr(strip_tags($about), 0, 140)))
             : $this->e(trim("{$name} — {$category}. {$rating}★ from {$reviewCount} Google reviews."));
@@ -168,9 +147,10 @@ HTML;
     private function heroMeta(bool $isLead, bool $verified, string $name, string $category, string $tagline, string $stars, string $ratingText, string $address, string $ctas): string
     {
         $badge = $isLead ? '' : $this->verifiedBadge($verified);
+        $taglineHtml = $tagline !== '' ? '<div class="hero-tagline">' . $tagline . '</div>' : '';
         $sub = $isLead
-            ? ($tagline !== '' ? '<div class="hero-tagline">' . $tagline . '</div>' : '')
-            : '<div class="hero-rating"><span class="stars">' . $stars . '</span> ' . $ratingText . '</div>';
+            ? $taglineHtml
+            : '<div class="hero-rating"><span class="stars">' . $stars . '</span> ' . $ratingText . '</div>' . $taglineHtml;
         $addr = ($isLead || $address === '') ? '' : '<div class="hero-addr">📍 ' . $address . '</div>';
 
         return $badge
