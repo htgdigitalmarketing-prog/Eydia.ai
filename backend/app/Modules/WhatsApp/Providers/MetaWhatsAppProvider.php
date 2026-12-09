@@ -98,11 +98,28 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
             fn (PendingRequest $g) => $g->get("/{$wabaId}", ['fields' => $wabaFields]));
 
         $phone = [];
+        $limitTier = null;
         if ($phoneNumberId) {
             // Per-number daily messaging limit tier + quality rating.
             $phoneFields = 'display_phone_number,verified_name,quality_rating,messaging_limit_tier,throughput,name_status,code_verification_status';
             $phone = $this->perform('GET', "/{$phoneNumberId}", ['fields' => $phoneFields],
                 fn (PendingRequest $g) => $g->get("/{$phoneNumberId}", ['fields' => $phoneFields]));
+            $limitTier = $phone['messaging_limit_tier'] ?? null;
+
+            // Meta frequently OMITS messaging_limit_tier from a bundled field
+            // request — notably for numbers connected via the WhatsApp Business
+            // app (coexistence). Re-query it on its own so the dashboard shows
+            // the real current tier (e.g. TIER_10K) instead of falling back to a
+            // misleading "250 / day".
+            if (empty($limitTier)) {
+                try {
+                    $only = $this->perform('GET', "/{$phoneNumberId}", ['fields' => 'messaging_limit_tier'],
+                        fn (PendingRequest $g) => $g->get("/{$phoneNumberId}", ['fields' => 'messaging_limit_tier']));
+                    $limitTier = $only['messaging_limit_tier'] ?? null;
+                } catch (\Throwable $e) {
+                    // best effort — leave null
+                }
+            }
         }
 
         return [
@@ -116,7 +133,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                 'display_phone_number' => $phone['display_phone_number'] ?? null,
                 'verified_name' => $phone['verified_name'] ?? null,
                 'quality_rating' => $phone['quality_rating'] ?? null,
-                'messaging_limit_tier' => $phone['messaging_limit_tier'] ?? null,
+                'messaging_limit_tier' => $limitTier,
                 'throughput' => $phone['throughput']['level'] ?? null,
                 'name_status' => $phone['name_status'] ?? null,
             ],

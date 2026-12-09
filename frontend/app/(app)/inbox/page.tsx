@@ -81,15 +81,21 @@ function formatDuration(sec: number): string {
 // than our Graph API version — Meta strips the content, so show a clear label
 // instead of a raw "[unsupported]" (also fixes older messages stored before the
 // label change, whose body is null / "[unsupported]").
-const UNSUPPORTED_LABEL = "⚠️ Unsupported message";
+// Messages WhatsApp can't deliver content for (view-once media, polls, formats
+// newer than our Graph version) arrive as type "unsupported". We never show a
+// scary warning for these — the bubbles are filtered out of the thread and the
+// conversation preview is masked to a quiet neutral line.
+function isUnsupported(m: { body: string | null; type: string }): boolean {
+  return m.type === "unsupported" || m.body === "[unsupported]" || (m.body?.startsWith("⚠️ Unsupported") ?? false);
+}
 function bodyText(m: { body: string | null; type: string }): string {
   if (m.body && m.body !== "[unsupported]") return m.body;
-  if (m.type === "unsupported" || m.body === "[unsupported]") return UNSUPPORTED_LABEL;
   return `[${m.type}]`;
 }
 function previewText(s: string | null | undefined): string {
   if (!s) return "No messages";
-  return s === "[unsupported]" ? UNSUPPORTED_LABEL : s;
+  if (s === "[unsupported]" || s.startsWith("⚠️ Unsupported")) return "📩 New message";
+  return s;
 }
 
 const ATTACH_OPTIONS = [
@@ -1019,10 +1025,10 @@ export default function InboxPage() {
             <div className="message-list">
               {msgLoading && messages.length === 0 ? (
                 <div style={{ textAlign: "center", color: "var(--muted)", alignSelf: "center" }}>Loading messages...</div>
-              ) : messages.length === 0 ? (
+              ) : messages.filter((m) => !isUnsupported(m)).length === 0 ? (
                 <div style={{ textAlign: "center", color: "var(--muted)", alignSelf: "center" }}>No messages yet</div>
               ) : (
-                messages.map((msg) => (
+                messages.filter((m) => !isUnsupported(m)).map((msg) => (
                   <div
                     key={msg.id}
                     className={`bubble-wrap ${msg.direction === "inbound" ? "bubble-wrap-in" : "bubble-wrap-out"}`}
@@ -1196,12 +1202,12 @@ export default function InboxPage() {
                 </button>
               )}
               </>) : (
-                <div style={{ display: "flex", gap: 8, width: "100%", alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>🔒 Window closed — reopen with a template:</span>
+                <div style={{ display: "flex", gap: 8, width: "100%", maxWidth: "100%", alignItems: "center", flexWrap: "wrap", boxSizing: "border-box" }}>
+                  <span style={{ flexBasis: "100%", fontSize: 12, color: "var(--muted)" }}>🔒 Window closed — reopen with a template:</span>
                   <select
                     value={tplName}
                     onChange={(e) => { const t = templates.find((x) => x.name === e.target.value); setTplName(e.target.value); if (t?.language) setTplLang(t.language); }}
-                    style={{ flex: 1, minWidth: 160, padding: "9px 10px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13, background: "#fff" }}
+                    style={{ flex: "1 1 140px", minWidth: 0, padding: "9px 10px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13, background: "#fff" }}
                   >
                     {templates.length === 0 && <option value="">No approved templates</option>}
                     {templates.map((t) => <option key={t.id} value={t.name}>{t.name} · {t.language}{t.category ? ` · ${t.category.toLowerCase()}` : ""}</option>)}
@@ -1209,9 +1215,9 @@ export default function InboxPage() {
                   <button
                     onClick={sendReopenTemplate}
                     disabled={sendingTpl || !tplName}
-                    style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: "var(--green)", color: "#fff", fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap", opacity: sendingTpl || !tplName ? 0.6 : 1 }}
+                    style={{ flex: "0 0 auto", padding: "9px 18px", borderRadius: 8, border: "none", background: "var(--green)", color: "#fff", fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap", opacity: sendingTpl || !tplName ? 0.6 : 1 }}
                   >
-                    {sendingTpl ? "Sending…" : "Send template"}
+                    {sendingTpl ? "Sending…" : "Send"}
                   </button>
                 </div>
               )}

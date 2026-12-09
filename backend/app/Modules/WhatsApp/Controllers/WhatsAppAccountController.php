@@ -121,18 +121,12 @@ class WhatsAppAccountController extends Controller
 
             $tier = $raw['phone']['messaging_limit_tier'] ?? null;
 
-            // Meta only populates messaging_limit_tier once a number has sent
-            // enough quality messages. For a number that is already approved /
-            // connected that simply means the standard starting tier (250 unique
-            // customers per 24h) — not "pending review". Fall back to it so an
-            // approved number never shows a perpetual "Pending Meta review".
-            if ($tier === null) {
-                $reviewStatus = strtoupper((string) ($raw['waba']['account_review_status'] ?? ''));
-                $nameStatus = strtoupper((string) ($raw['phone']['name_status'] ?? ''));
-                if (in_array($reviewStatus, ['APPROVED', 'VERIFIED'], true) || $nameStatus === 'APPROVED') {
-                    $tier = 'TIER_250';
-                }
-            }
+            // Do NOT fabricate a tier when Meta doesn't report one — previously
+            // this assumed TIER_250 for any approved number, which wrongly showed
+            // "250 / day" for numbers that Meta had actually raised to 10K/100K.
+            // The provider now re-queries the tier on its own request, so a real
+            // value usually comes through; when it genuinely doesn't, we show a
+            // neutral "as set by Meta" label rather than a wrong number.
 
             return $this->ok([
                 'connected' => true,
@@ -169,7 +163,7 @@ class WhatsAppAccountController extends Controller
             'TIER_10K' => '10,000 / day',
             'TIER_100K' => '100,000 / day',
             'TIER_UNLIMITED' => 'Unlimited',
-            default => 'Pending Meta review',
+            default => 'As set by Meta',
         };
     }
 
