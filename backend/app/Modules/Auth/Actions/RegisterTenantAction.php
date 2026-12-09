@@ -87,7 +87,10 @@ class RegisterTenantAction
     {
         $base = Str::slug($name) ?: 'tenant';
         $slug = $base;
-        while (Tenant::where('slug', $slug)->exists()) {
+        // Include soft-deleted tenants: the slug's UNIQUE index still covers a
+        // trashed row, so a default name like "My Workspace" (slug "my-workspace")
+        // whose earlier tenant was deleted would otherwise collide on insert.
+        while (Tenant::withTrashed()->where('slug', $slug)->exists()) {
             $slug = $base . '-' . Str::lower(Str::random(6));
         }
 
