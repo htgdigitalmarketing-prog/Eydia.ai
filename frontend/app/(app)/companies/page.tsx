@@ -14,6 +14,7 @@ export default function CompaniesPage() {
   const me = useUser();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [plans, setPlans] = useState<{ id: string; name: string }[]>([]);
+  const [durations, setDurations] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -168,16 +169,23 @@ export default function CompaniesPage() {
     }
   }
 
-  async function changePlan(c: Company, planId: string) {
+  async function changePlan(c: Company, planId: string, durationMonths?: number) {
     const token = getToken();
     if (!token) return; // empty planId is valid — it means "— No plan —" (remove plan)
     try {
-      await api.admin.assignPlan(token, c.id, planId);
+      await api.admin.assignPlan(token, c.id, planId, planId ? (durationMonths ?? durationFor(c)) : undefined);
       flash(planId ? "Plan updated." : "Plan removed.");
       await load();
     } catch (err) {
       setError((err as ApiError).message);
     }
+  }
+  // Super admin picks the plan DURATION per company (default 1 month). Changing
+  // it re-assigns the current plan for that duration.
+  function durationFor(c: Company): number { return durations[c.id] ?? 1; }
+  function changeDuration(c: Company, months: number) {
+    setDurations((d) => ({ ...d, [c.id]: months }));
+    if (c.plan_id) changePlan(c, c.plan_id, months);
   }
 
   useEffect(() => { if (isSuper) load(); else setLoading(false); }, [isSuper, load]);
@@ -384,11 +392,22 @@ export default function CompaniesPage() {
                     <div className="muted" style={{ fontSize: 12 }}>{c.owner_email}</div>
                   </td>
                   <td style={{ padding: "12px 14px" }}>
-                    <select value={c.plan_id ?? ""} onChange={(e) => changePlan(c, e.target.value)}
-                      style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13, maxWidth: 150 }}>
-                      <option value="">— No plan —</option>
-                      {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                      <select value={c.plan_id ?? ""} onChange={(e) => changePlan(c, e.target.value)}
+                        style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13, maxWidth: 150 }}>
+                        <option value="">— No plan —</option>
+                        {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                      {/* Plan DURATION — the admin chooses how long this plan runs. */}
+                      <select value={durationFor(c)} onChange={(e) => changeDuration(c, Number(e.target.value))}
+                        disabled={!c.plan_id} title="Plan duration"
+                        style={{ padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 8, fontSize: 13, opacity: c.plan_id ? 1 : 0.5 }}>
+                        <option value={1}>1 month</option>
+                        <option value={3}>3 months</option>
+                        <option value={6}>6 months</option>
+                        <option value={12}>12 months</option>
+                      </select>
+                    </div>
                     {/* Custom GBP location limit (overrides the plan). */}
                     <div style={{ marginTop: 6, fontSize: 11.5, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span className="muted">📍 Locations:</span>

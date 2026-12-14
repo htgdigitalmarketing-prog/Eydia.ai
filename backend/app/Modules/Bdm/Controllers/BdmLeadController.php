@@ -18,7 +18,8 @@ class BdmLeadController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = PlatformLead::query()->latest();
+        // Newest leads always on top (created_at desc, id desc as a stable tiebreak).
+        $query = PlatformLead::query()->orderByDesc('created_at')->orderByDesc('id');
 
         if ($source = $request->query('source')) {
             $query->where('source', strtoupper($source));
@@ -71,6 +72,8 @@ class BdmLeadController extends Controller
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            // Next scheduled follow-up date & time (ISO-8601). null clears it.
+            'follow_up_at' => ['sometimes', 'nullable', 'date'],
         ]);
 
         if (array_key_exists('status', $data)) {
@@ -113,6 +116,7 @@ class BdmLeadController extends Controller
             'status' => $l->status,
             'notes' => $l->notes,
             'last_contacted_at' => $l->last_contacted_at?->toIso8601String(),
+            'follow_up_at' => $l->follow_up_at?->toIso8601String(),
             'created_at' => $l->created_at?->toIso8601String(),
         ];
     }

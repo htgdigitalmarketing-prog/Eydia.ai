@@ -232,7 +232,7 @@ export default function PlansPage() {
                 </div>
               </div>
               <p className="muted" style={{ fontSize: 12, margin: "-4px 0 10px" }}>
-                Price is GST-inclusive. GST % is how the tax is split out of it on invoices — leave blank to use the platform default.
+                Price is GST-inclusive. GST % is how the tax is split out of it on billing receipts — leave blank to use the platform default.
               </p>
 
               <div className="field">

@@ -93,7 +93,7 @@ export default function PaymentsPage() {
                 <th style={{ padding: "12px 14px" }}>Amount</th>
                 <th style={{ padding: "12px 14px" }}>Status</th>
                 <th style={{ padding: "12px 14px" }}>Gateway</th>
-                <th style={{ padding: "12px 14px" }}>Invoice / Payment ID</th>
+                <th style={{ padding: "12px 14px" }}>Receipt / Payment ID</th>
               </tr>
             </thead>
             <tbody>

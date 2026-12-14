@@ -626,10 +626,16 @@ class GbpController extends Controller
         return $this->ok(['site' => $this->siteArray($site), 'message' => 'Your website is live.']);
     }
 
-    /** The tenant's current generated website, or null. */
+    /** The generated website for the ACTIVE (or ?location=) profile, or null. */
     public function siteStatus(Request $request): JsonResponse
     {
-        $site = BusinessSite::query()->latest('published_at')->first();
+        $location = $this->pickLocation($request);
+
+        // Per-profile: return the site tied to the active location. Fall back to
+        // the tenant's most recent site only when no location is resolved yet.
+        $site = $location
+            ? BusinessSite::query()->where('gbp_location_id', $location->id)->latest('published_at')->first()
+            : BusinessSite::query()->latest('published_at')->first();
 
         return $this->ok(['site' => $site ? $this->siteArray($site) : null]);
     }

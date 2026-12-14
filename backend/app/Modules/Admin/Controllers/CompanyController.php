@@ -67,16 +67,41 @@ class CompanyController extends Controller
         ]);
     }
 
-    /** Set a tenant's plan by pointing its (latest) subscription at the plan. */
-    private function setTenantPlan(int $tenantId, string $planUuid): void
+    /** Months for a billing-cycle label; used as the default when the admin
+     *  doesn't pick a custom duration. */
+    private const CYCLE_MONTHS = ['monthly' => 1, 'quarterly' => 3, 'half_yearly' => 6, 'yearly' => 12];
+
+    /**
+     * Set a tenant's plan by pointing its (latest) subscription at the plan.
+     * A super admin may choose the DURATION in months (1/3/6/12…); when omitted
+     * we fall back to the plan's own billing period. The chosen duration drives
+     * current_period_end so the billing receipt / billing page show the real
+     * validity (fixes a 3-month plan showing as 1 month).
+     */
+    private function setTenantPlan(int $tenantId, string $planUuid, ?int $months = null): void
     {
         $plan = Plan::where('uuid', $planUuid)->firstOrFail();
+
+        $months = $months && $months > 0
+            ? $months
+            : (self::CYCLE_MONTHS[$plan->billing_period] ?? ($plan->billing_period === 'yearly' ? 12 : 1));
+
+        $start = now();
+        $end = (clone $start)->addMonths($months);
+        $label = array_search($months, self::CYCLE_MONTHS, true) ?: ($months . ' months');
+
         $sub = Subscription::withoutGlobalScopes()->where('tenant_id', $tenantId)->latest('id')->first();
+        $meta = ($sub?->meta ?? []);
+        $meta['billing_period'] = $label;
+        $meta['billing_months'] = $months;
+        $meta['assigned_by_admin'] = true;
+
         $attrs = [
             'plan_id' => $plan->id,
             'status' => 'active',
-            'current_period_start' => now(),
-            'current_period_end' => $plan->billing_period === 'yearly' ? now()->addYear() : now()->addMonth(),
+            'current_period_start' => $start,
+            'current_period_end' => $end,
+            'meta' => $meta,
         ];
         if ($sub) {
             $sub->update($attrs);
@@ -111,10 +136,14 @@ class CompanyController extends Controller
             return $this->ok(['message' => 'Plan removed.']);
         }
 
-        $request->validate(['plan_id' => ['string', 'exists:plans,uuid']]);
-        $this->setTenantPlan($tenant->id, $planId);
+        $request->validate([
+            'plan_id' => ['string', 'exists:plans,uuid'],
+            'duration_months' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:120'],
+        ]);
+        $months = $request->filled('duration_months') ? (int) $request->input('duration_months') : null;
+        $this->setTenantPlan($tenant->id, $planId, $months);
 
-        return $this->ok(['message' => 'Plan assigned.']);
+        return $this->ok(['message' => 'Plan assigned.' . ($months ? " ({$months} month" . ($months === 1 ? '' : 's') . ')' : '')]);
     }
 
     /**
@@ -240,6 +269,7 @@ class CompanyController extends Controller
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:32'],
             'plan_id' => ['nullable', 'string', 'exists:plans,uuid'],
+            'duration_months' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:120'],
         ]);
 
         // Preserve the super admin's auth context — the action logs in as the new
@@ -259,7 +289,7 @@ class CompanyController extends Controller
         $tenant = $owner->tenant;
 
         if (! empty($data['plan_id'])) {
-            $this->setTenantPlan($tenant->id, $data['plan_id']);
+            $this->setTenantPlan($tenant->id, $data['plan_id'], $data['duration_months'] ?? null);
         }
 
         return $this->ok([

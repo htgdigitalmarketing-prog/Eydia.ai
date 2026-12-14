@@ -12,6 +12,7 @@ import { getToken } from "@/lib/auth";
 import { useUser } from "@/lib/user-context";
 import { getActiveLocationId, setActiveLocation } from "@/lib/activeLocation";
 import { POST_THEMES } from "@/lib/postThemes";
+import { setProduct } from "@/lib/product-context";
 
 const stars = (n: number) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -47,6 +48,9 @@ export default function GbpPage() {
 
 function GbpDashboard() {
   const [tab, setTab] = useState("overview");
+  // Scope the app to Google Business Profile while the customer is on this
+  // dashboard, so the Billing page shows ONLY GBP plans when they buy from here.
+  useEffect(() => { setProduct("gbp"); }, []);
   const [overview, setOverview] = useState<GbpOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,9 +86,10 @@ function GbpDashboard() {
   // Whether the Google account is linked — used to highlight only ONE button at a
   // time (Connect Google until linked, then Sync Profile).
   const [googleConnected, setGoogleConnected] = useState(false);
+  const [connReady, setConnReady] = useState(false); // first connection check done
   useEffect(() => {
     const t = getToken(); if (!t) return;
-    const load = () => api.gbp.connection(t).then((c) => setGoogleConnected(!!c.connected)).catch(() => {});
+    const load = () => api.gbp.connection(t).then((c) => setGoogleConnected(!!c.connected)).catch(() => {}).finally(() => setConnReady(true));
     load();
     const iv = setInterval(load, 5000); // reflect connection soon after OAuth returns
     return () => clearInterval(iv);
@@ -100,6 +105,15 @@ function GbpDashboard() {
 
   const locations = overview?.locations ?? [];
 
+  // Progressive onboarding gate: a brand-new customer must first Connect Google,
+  // then Sync a location. Until each step is done the dashboard below is frozen
+  // (blurred + non-interactive) so the only thing to do is the highlighted step.
+  const gateStage: "connect" | "sync" | null =
+    (!overview || !connReady) ? null
+      : !googleConnected ? "connect"
+      : locations.length === 0 ? "sync"
+      : null;
+
   return (
     <div>
       <PageHeader title="Google Reviews / GBP" subtitle="Reviews, posts, photos, insights and a health score for your active Google Business Profile."
@@ -108,20 +122,59 @@ function GbpDashboard() {
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
       <GbpConnectBar />
 
-      <div className="gbp-tabs">
-        {TABS.map((t) => (
-          <button key={t.k} onClick={() => setTab(t.k)} className={`gbp-tab${tab === t.k ? " active" : ""}`}>
-            <span className="gbp-tab-ic">{t.icon}</span><span className="gbp-tab-label">{t.label}</span>
-          </button>
-        ))}
-      </div>
+      <div style={{ position: "relative" }}>
+        <div
+          aria-hidden={gateStage ? true : undefined}
+          style={gateStage ? { filter: "blur(4px)", pointerEvents: "none", userSelect: "none", opacity: 0.55, transition: "filter .2s" } : undefined}
+        >
+          <div className="gbp-tabs">
+            {TABS.map((t) => (
+              <button key={t.k} onClick={() => setTab(t.k)} className={`gbp-tab${tab === t.k ? " active" : ""}`}>
+                <span className="gbp-tab-ic">{t.icon}</span><span className="gbp-tab-label">{t.label}</span>
+              </button>
+            ))}
+          </div>
 
-      {tab === "overview" && <OverviewTab overview={overview} busy={busy} syncStatus={syncStatus} onSync={sync} onGoTab={setTab} onReload={loadOverview} onSelectActive={selectActive} />}
-      {tab === "reviews" && <ReviewsTab overview={overview} activeLoc={activeLoc} />}
-      {tab === "content" && <PostsPhotosTab locations={locations} activeLoc={activeLoc} />}
-      {tab === "website" && <WebsiteTab hasLocations={locations.length > 0} />}
-      {tab === "insights" && <InsightsTab locations={locations} activeLoc={activeLoc} />}
-      {tab === "health" && <HealthTab />}
+          {tab === "overview" && <OverviewTab overview={overview} busy={busy} syncStatus={syncStatus} onSync={sync} onGoTab={setTab} onReload={loadOverview} onSelectActive={selectActive} />}
+          {tab === "reviews" && <ReviewsTab overview={overview} activeLoc={activeLoc} />}
+          {tab === "content" && <PostsPhotosTab locations={locations} activeLoc={activeLoc} />}
+          {tab === "website" && <WebsiteTab hasLocations={locations.length > 0} activeLoc={activeLoc} />}
+          {tab === "insights" && <InsightsTab locations={locations} activeLoc={activeLoc} />}
+          {tab === "health" && <HealthTab />}
+        </div>
+
+        {gateStage && <OnboardingGate stage={gateStage} busy={busy} onSync={sync} />}
+      </div>
+    </div>
+  );
+}
+
+/* Freeze-overlay shown over the dashboard until the customer finishes the current
+   onboarding step (Connect Google → Sync a location). Only the highlighted step
+   is actionable; everything behind is blurred. */
+function OnboardingGate({ stage, busy, onSync }: { stage: "connect" | "sync"; busy: boolean; onSync: () => void }) {
+  const copy = stage === "connect"
+    ? { icon: "🔗", step: "Step 1", title: "Connect your Google account", body: "Tap the highlighted “Connect Google” button above to link your Google Business Profile. Your dashboard unlocks the moment you connect — it's free." }
+    : { icon: "🔄", step: "Step 2", title: "Sync your business profile", body: "You're connected! Now pull your locations & reviews from Google to unlock the full dashboard." };
+  return (
+    <div style={{
+      position: "absolute", inset: 0, zIndex: 20, display: "flex", alignItems: "flex-start", justifyContent: "center",
+      padding: "36px 16px", pointerEvents: "none",
+    }}>
+      <div style={{
+        pointerEvents: "auto", maxWidth: 440, width: "100%", textAlign: "center", background: "var(--card,#fff)",
+        border: "1px solid var(--border)", borderRadius: 18, padding: "26px 24px", boxShadow: "0 18px 50px rgba(10,15,40,.18)",
+      }}>
+        <div style={{ fontSize: 40, marginBottom: 8 }}>{copy.icon}</div>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".06em", color: "var(--accent)", textTransform: "uppercase" }}>{copy.step} · Locked 🔒</div>
+        <h3 style={{ margin: "6px 0 8px", fontSize: 19 }}>{copy.title}</h3>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: "0 0 16px" }}>{copy.body}</p>
+        {stage === "sync" && (
+          <button className="btn" style={{ width: "auto", padding: "11px 24px" }} disabled={busy} onClick={onSync}>
+            {busy ? "⏳ Syncing…" : "🔄 Sync Profile now"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -246,6 +299,18 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
   const activeId = overview.active_location?.id ?? connected[0]?.id ?? null;
   const activeName = allLocs.find((l) => l.id === activeId)?.name ?? overview.active_location?.name ?? "—";
 
+  // A customer can only BUY extra locations once they're on a paid plan. Until
+  // then the "Buy location" button is hidden; after buying a plan we also show
+  // its validity (end date / days left) next to the button.
+  const user = useUser();
+  const sub = user.subscription;
+  const periodEndMs = sub?.current_period_end ? new Date(sub.current_period_end).getTime() : 0;
+  const hasPlan = !!sub && (sub.status === "active" || sub.status === "trialing") && (!periodEndMs || periodEndMs >= Date.now());
+  const daysLeft = periodEndMs ? Math.max(0, Math.ceil((periodEndMs - Date.now()) / 86_400_000)) : null;
+  const planValidity = hasPlan && periodEndMs
+    ? `till ${new Date(periodEndMs).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}${daysLeft != null ? ` · ${daysLeft}d left` : ""}`
+    : null;
+
   async function connectLoc(id: string, name: string) {
     const t = getToken(); if (!t) return;
     const slotsText = limit == null ? "a location slot" : `1 of your ${limit} slots`;
@@ -289,13 +354,20 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
         const al = allLocs.find((l) => l.id === activeId);
         const query = encodeURIComponent([al?.name, al?.address].filter(Boolean).join(", ") || activeName);
         return (
-          <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener noreferrer"
-            title="View this business on Google (opens your live Google Business Profile)"
+          <a className="btn" href={`https://www.google.com/search?q=${query}`} target="_blank" rel="noopener noreferrer"
+            title="View this business on Google Search (opens your live Google listing)"
             style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto", background: "var(--card,#fff)", color: "#1a73e8", border: "1px solid #1a73e8", boxShadow: "none", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
             🌐 View Google Profile
           </a>
         );
       })()}
+      {/* QR Review Assistant — scan-to-review page. Prominent entry from the
+          dashboard so staff can grab the counter QR / review link fast. */}
+      <a className="btn" href="/gbp-automation"
+        title="QR Review Assistant — a scan-to-review page your customers can use to leave a Google review in seconds"
+        style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 800, width: "auto", background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff", border: "none", boxShadow: "0 6px 16px rgba(99,102,241,.3)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
+        📱 QR Review Assistant
+      </a>
       {/* ONE prominent Sync button. */}
       <button
         onClick={onSync}
@@ -318,7 +390,15 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
       <button className="btn" data-tour="gbp-locations" style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto" }} onClick={() => { setQ(""); setPopup(true); }}>
         📋 All locations ({allLocs.length + available.length})
       </button>
-      {full && (
+      {/* "Buy location" only once the customer is on a paid plan AND their slots
+          are full. Also surface the plan's validity (end date / days left). */}
+      {hasPlan && planValidity && (
+        <span className="gbp-active-chip" title="Your current plan validity"
+          style={{ background: "#e7f7ef", color: "#0a7d47", border: "1px solid #b6e6cd" }}>
+          🗓 Plan {planValidity}
+        </span>
+      )}
+      {hasPlan && full && (
         <button className="btn gbp-buy-btn" title="Your location slots are full — buy more"
           style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 800, width: "auto", background: "linear-gradient(135deg,#16a34a,#0ea371)", color: "#fff", border: "none" }}
           onClick={() => setBuyOpen(true)}>
@@ -1451,19 +1531,25 @@ function AiGenerate({ locations, onDraft }: { locations: GbpLocationItem[]; onDr
 }
 
 /* ---------------- Website generator ---------------- */
-function WebsiteTab({ hasLocations }: { hasLocations: boolean }) {
+function WebsiteTab({ hasLocations, activeLoc }: { hasLocations: boolean; activeLoc: string | null }) {
   const [site, setSite] = useState<BusinessSiteInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => { const t = getToken(); if (!t) return; api.gbp.site(t).then((r) => setSite(r.site)).catch(() => {}).finally(() => setLoading(false)); }, []);
+  // The website is per-profile: always load / generate the one for the ACTIVE
+  // Google Business Profile, and reload it whenever the active profile changes.
+  useEffect(() => {
+    const t = getToken(); if (!t) return;
+    setLoading(true); setSite(null);
+    api.gbp.site(t, activeLoc ?? undefined).then((r) => setSite(r.site)).catch(() => {}).finally(() => setLoading(false));
+  }, [activeLoc]);
 
   async function generate() {
     const t = getToken(); if (!t) return;
     setBusy(true); setErr(null);
-    try { const r = await api.gbp.generateSite(t); setSite(r.site); }
+    try { const r = await api.gbp.generateSite(t, activeLoc ?? undefined); setSite(r.site); }
     catch (e) { setErr((e as ApiError).message); } finally { setBusy(false); }
   }
   function copyUrl() { if (!site) return; navigator.clipboard?.writeText(site.url); setCopied(true); setTimeout(() => setCopied(false), 1800); }

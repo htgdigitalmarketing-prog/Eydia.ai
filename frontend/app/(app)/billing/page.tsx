@@ -96,7 +96,15 @@ export default function BillingPage() {
   // Product scope (GBP-only / WhatsApp-only) when the user entered via a product
   // page. Only that product's plans are shown; a "show all" link clears it.
   const [productCtx, setProductCtx] = useState<ProductCtx>(null);
-  useEffect(() => { setProductCtx(getProduct()); }, []);
+  useEffect(() => {
+    const stored = getProduct();
+    if (stored) { setProductCtx(stored); return; }
+    // No explicit scope → infer from the customer's own plan: a GBP-only plan
+    // shows GBP plans, a WhatsApp-only plan shows WhatsApp plans.
+    const f = user.plan_features ?? [];
+    if (f.includes("dash_gbp") && !f.includes("dash_whatsapp")) setProductCtx("gbp");
+    else if (f.includes("dash_whatsapp") && !f.includes("dash_gbp")) setProductCtx("whatsapp");
+  }, [user.plan_features]);
   // Filter to the scoped product's plans; never leave the grid empty, so if the
   // filter matches nothing we fall back to every plan.
   const scopedPlans = productCtx ? plans.filter((p) => planMatchesProduct(p.features, productCtx)) : plans;
@@ -296,7 +304,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing" subtitle="Your plan & invoices" />
+      <PageHeader title="Billing" subtitle="Your plan & billing receipts" />
 
       {error && <div className="error">{error}</div>}
       {notice && <div className="panel" style={{ background: "#e7f7ef", color: "#0a7d47", marginBottom: 16 }}>{notice}</div>}
@@ -418,8 +426,8 @@ export default function BillingPage() {
                     );
                   })()}
 
-                  {/* Invoice details */}
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".5px", margin: "2px 0 8px" }}>Invoice details</div>
+                  {/* Billing receipt details */}
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".5px", margin: "2px 0 8px" }}>Billing receipt details</div>
                   <div className="field">
                     <label>Full name / Company name</label>
                     <input value={billForm.name} onChange={(e) => setBillForm((f) => ({ ...f, name: e.target.value }))} required placeholder="Acme Pvt Ltd" />
@@ -450,7 +458,7 @@ export default function BillingPage() {
                   style={{ width: "100%", padding: "14px", fontSize: 15.5, fontWeight: 800, boxShadow: "0 8px 22px color-mix(in srgb, var(--accent) 36%, transparent)" }}>
                   {switching === billTarget.id ? "Processing…" : quote.total > 0 ? `🔒 Proceed to pay ${inr(quote.total)}` : "Activate plan"}
                 </button>
-                <div className="muted" style={{ textAlign: "center", fontSize: 11, marginTop: 7 }}>Secured by Razorpay · UPI / Card / Netbanking · GST invoice emailed</div>
+                <div className="muted" style={{ textAlign: "center", fontSize: 11, marginTop: 7 }}>Secured by Razorpay · UPI / Card / Netbanking · GST billing receipt emailed</div>
               </div>
               </div>
             </div>
@@ -557,11 +565,11 @@ export default function BillingPage() {
           {/* AI Credits (below Plans) */}
           <CreditsPanel />
 
-          {/* Invoices */}
+          {/* Billing receipts */}
           <div className="panel">
-            <h2 style={{ marginTop: 0 }}>Invoices</h2>
+            <h2 style={{ marginTop: 0 }}>Billing Receipts</h2>
             {invoices.length === 0 ? (
-              <p className="muted">No invoices yet.</p>
+              <p className="muted">No billing receipts yet.</p>
             ) : (
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -604,7 +612,7 @@ export default function BillingPage() {
         <div className="msg-info-overlay" onClick={() => setViewInvoice(null)}>
           <div className="msg-info-panel" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 780, width: "94vw", padding: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px 10px" }}>
-              <h2 style={{ margin: 0 }}>Invoice {viewInvoice.number}</h2>
+              <h2 style={{ margin: 0 }}>Billing Receipt {viewInvoice.number}</h2>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="btn-mini" onClick={() => printInvoice(viewInvoice)}>⬇ Download PDF</button>
                 <button className="btn-mini" onClick={() => setViewInvoice(null)}>Close</button>

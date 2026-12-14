@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, WaAccountHealth, WaConfig, WaNumber } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useUser } from "@/lib/user-context";
+import { setProduct } from "@/lib/product-context";
 import { PageHeader } from "@/components/PageHeader";
 import { EmbeddedSignupButton } from "@/components/EmbeddedSignupButton";
 
@@ -69,6 +70,9 @@ export default function WhatsAppPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // Scope the app to WhatsApp while on this dashboard, so the Billing page shows
+  // ONLY WhatsApp plans when the customer buys from here.
+  useEffect(() => { setProduct("whatsapp"); }, []);
 
   // Live Meta account health (daily messaging limit + quality). Best-effort,
   // non-blocking — fetched once a number is connected.

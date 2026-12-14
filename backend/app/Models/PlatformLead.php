@@ -26,12 +26,13 @@ class PlatformLead extends Model
     protected $fillable = [
         'name', 'phone', 'email', 'source', 'status',
         'tenant_id', 'user_id', 'assigned_bdm_id',
-        'notes', 'last_contacted_at', 'meta',
+        'notes', 'last_contacted_at', 'follow_up_at', 'meta',
     ];
 
     protected $casts = [
         'meta' => 'array',
         'last_contacted_at' => 'datetime',
+        'follow_up_at' => 'datetime',
     ];
 
     public function tenant(): BelongsTo

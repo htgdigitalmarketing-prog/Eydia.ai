@@ -367,7 +367,7 @@ export function NoPlanGate({ user, onActivated }: { user: User; onActivated: () 
               <h2 style={{ margin: 0 }}>Billing Details</h2>
               <button className="btn-mini" onClick={() => setBillTarget(null)}>Close</button>
             </div>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>For your invoice ({billTarget.name} plan). GST is applied as per Indian tax rules.</p>
+            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>For your billing receipt ({billTarget.name} plan). GST is applied as per Indian tax rules.</p>
             {error && <div className="error">{error}</div>}
             <form onSubmit={confirmPurchase}>
               <div className="field">

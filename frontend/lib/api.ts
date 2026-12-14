@@ -103,6 +103,8 @@ export const api = {
     email: string;
     password: string;
     password_confirmation: string;
+    phone?: string;
+    source?: string;
   }) => request<AuthPayload>("/auth/register", { method: "POST", body }),
 
   login: (body: { email: string; password: string }) =>
@@ -523,8 +525,8 @@ export const api = {
       request<{ company: Company }>("/admin/companies", { method: "POST", body, token }),
     toggleCompany: (token: string, id: string) =>
       request<{ message: string; status: string }>(`/admin/companies/${id}/toggle`, { method: "POST", token }),
-    assignPlan: (token: string, id: string, planId: string) =>
-      request<{ message: string }>(`/admin/companies/${id}/plan`, { method: "POST", body: { plan_id: planId }, token }),
+    assignPlan: (token: string, id: string, planId: string, durationMonths?: number | null) =>
+      request<{ message: string }>(`/admin/companies/${id}/plan`, { method: "POST", body: { plan_id: planId, duration_months: durationMonths ?? undefined }, token }),
     // Super-admin custom GBP location limit (overrides the plan). Pass null/"" to
     // clear, "unlimited" or a negative number for unlimited, else an integer.
     setLocationLimit: (token: string, id: string, location_limit: number | "unlimited" | null) =>
@@ -804,7 +806,7 @@ export const api = {
       const qs = q.toString();
       return request<BdmLeadsResponse>(`/bdm/leads${qs ? `?${qs}` : ""}`, { token });
     },
-    updateLead: (token: string, id: string, body: { status?: string; notes?: string | null; name?: string; email?: string }) =>
+    updateLead: (token: string, id: string, body: { status?: string; notes?: string | null; name?: string; email?: string; follow_up_at?: string | null }) =>
       request<{ lead: BdmLead }>(`/bdm/leads/${id}`, { method: "PUT", body, token }),
     markContacted: (token: string, id: string) =>
       request<{ lead: BdmLead }>(`/bdm/leads/${id}/contacted`, { method: "POST", token }),
@@ -917,8 +919,10 @@ export const api = {
     },
     generatePost: (token: string, body: { topic: string; type?: string; location?: string; image_url?: string | null }) =>
       request<{ text: string; source: string; credits: number | null }>("/gbp/posts/generate", { method: "POST", body, token }),
-    site: (token: string) => request<{ site: BusinessSiteInfo | null }>("/gbp/site", { token }),
-    generateSite: (token: string) => request<{ site: BusinessSiteInfo; message: string }>("/gbp/site/generate", { method: "POST", token }),
+    site: (token: string, location?: string) =>
+      request<{ site: BusinessSiteInfo | null }>(`/gbp/site${location ? `?location=${encodeURIComponent(location)}` : ""}`, { token }),
+    generateSite: (token: string, location?: string) =>
+      request<{ site: BusinessSiteInfo; message: string }>(`/gbp/site/generate${location ? `?location=${encodeURIComponent(location)}` : ""}`, { method: "POST", token }),
     createPost: (token: string, body: GbpPostInput) => request<{ post: GbpPostItem }>("/gbp/posts", { method: "POST", body, token }),
     updatePost: (token: string, id: string, body: Partial<GbpPostInput>) => request<{ post: GbpPostItem }>(`/gbp/posts/${id}`, { method: "PUT", body, token }),
     publishPost: (token: string, id: string) => request<{ post: GbpPostItem }>(`/gbp/posts/${id}/publish`, { method: "POST", token }),
@@ -1639,6 +1643,7 @@ export type BdmLead = {
   status: string;  // NEW | CONTACTED | FOLLOW_UP | INTERESTED | CONVERTED | LOST
   notes: string | null;
   last_contacted_at: string | null;
+  follow_up_at: string | null;
   created_at: string | null;
 };
 

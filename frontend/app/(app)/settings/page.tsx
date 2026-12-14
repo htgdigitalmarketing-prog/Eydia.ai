@@ -63,7 +63,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Settings" subtitle="Seller / company details printed on every invoice." />
+      <PageHeader title="Settings" subtitle="Seller / company details printed on every billing receipt." />
 
       {error && <div className="error">{error}</div>}
       {notice && <div className="panel" style={{ background: "#e7f7ef", color: "#0a7d47", marginBottom: 16 }}>{notice}</div>}
@@ -72,7 +72,7 @@ export default function SettingsPage() {
         <LoadingBlock label="Loading settings…" />
       ) : (
         <form onSubmit={save} className="panel" style={{ maxWidth: 640 }}>
-          <h3 style={{ marginTop: 0 }}>Invoice / Seller details</h3>
+          <h3 style={{ marginTop: 0 }}>Billing Receipt / Seller details</h3>
           <div className="field">
             <label>Company / Business name</label>
             <input value={form.company_name ?? ""} onChange={(e) => set("company_name", e.target.value)} placeholder="Eydia.ai" />
@@ -103,7 +103,7 @@ export default function SettingsPage() {
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Invoice prefix</label>
+              <label>Receipt number prefix</label>
               <input value={form.invoice_prefix ?? ""} onChange={(e) => set("invoice_prefix", e.target.value)} placeholder="INV" />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>

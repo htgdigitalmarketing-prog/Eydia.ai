@@ -184,6 +184,15 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
   const theme = THEME[mode];
   const onScreen = rect != null && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
 
+  // Clicking the hint card jumps straight to the action it describes: scroll the
+  // target button into view and trigger it, so "what to do next" is one tap.
+  const goToStep = () => {
+    const el = document.querySelector(step.sel) as HTMLElement | null;
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.click();
+  };
+
   return (
     <>
       {onScreen && (
@@ -192,7 +201,10 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
           outlineColor: theme.accent,
         }} />
       )}
-      <div className="setup-hint">
+      <div className="setup-hint" role="button" tabIndex={0} onClick={goToStep}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goToStep(); } }}
+        style={{ cursor: "pointer" }}
+        title="Tap to do this step now">
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: theme.accent, letterSpacing: ".04em", marginBottom: 3 }}>{theme.kicker}</div>
@@ -201,8 +213,11 @@ export function SetupGuide({ planFeatures, enabled }: { planFeatures: string[] |
             <p style={{ margin: "7px 0 0", fontSize: 12, lineHeight: 1.4, color: "#8a93a8" }}>
               <span style={{ fontWeight: 700, color: theme.accent }}>Next:</span> {step.next}
             </p>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 9, fontSize: 12.5, fontWeight: 800, color: theme.accent }}>
+              👉 Tap here to do this step
+            </span>
           </div>
-          <button type="button" onClick={() => setDismissedKey(stepKey)} aria-label="Hide hint"
+          <button type="button" onClick={(e) => { e.stopPropagation(); setDismissedKey(stepKey); }} aria-label="Hide hint"
             style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: "#94a0b8", lineHeight: 1, padding: 2, flex: "0 0 auto" }}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 5, marginTop: 11 }}>

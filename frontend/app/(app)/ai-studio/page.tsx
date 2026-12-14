@@ -68,15 +68,23 @@ function ImagesTab() {
 
   const activeLoc = getActiveLocationId() ?? undefined;
 
-  // Open the post composer for a generated image.
-  function postToGbp(m: AiMediaItem) {
+  // Format a Date for a <input type="datetime-local"> value (local time).
+  function toLocalInput(d: Date) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  // Open the composer for a generated image, pre-set to the chosen action:
+  // publish as a Post, add as a Photo, or schedule for later.
+  function openComposer(m: AiMediaItem, mode: "post" | "photo", schedule = false) {
     if (!m.image_data) { setError("This image can't be posted."); return; }
     if (!activeLoc) { setError("Connect a Google Business Profile location first (open Google Reviews / GBP), then try again."); return; }
     setError(null);
     // Prefer the AI-suggested caption (a real post caption) over the image prompt.
     setCaption(suggestedCaption || m.prompt);
-    setPostMode("post");
-    setScheduleAt("");
+    setPostMode(mode);
+    // "Schedule" opens with a sensible default time (1 hour out); the others post now.
+    setScheduleAt(schedule ? toLocalInput(new Date(Date.now() + 60 * 60000)) : "");
     setPostModal(m);
   }
 
@@ -282,10 +290,20 @@ function ImagesTab() {
                 <span className="muted" style={{ fontSize: 11 }}>{m.source === "fallback" ? "placeholder" : m.source === "branded" ? "branded" : "AI"}</span>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {m.image_data && m.source !== "fallback" && (
-                    <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}
-                      disabled={postingId === m.id} onClick={() => postToGbp(m)}>
-                      {postingId === m.id ? "Posting…" : "📤 Post to GBP"}
-                    </button>
+                    <>
+                      <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}
+                        disabled={postingId === m.id} title="Publish this image as a Google post" onClick={() => openComposer(m, "post")}>
+                        📢 Publish to Post
+                      </button>
+                      <button className="btn-mini" style={{ color: "#fff", background: "#0ea371", border: "none" }}
+                        disabled={postingId === m.id} title="Add this image to your Google photo gallery" onClick={() => openComposer(m, "photo")}>
+                        🖼️ Publish to Photo
+                      </button>
+                      <button className="btn-mini" style={{ color: "#fff", background: "#7c3aed", border: "none" }}
+                        disabled={postingId === m.id} title="Schedule this image to publish later" onClick={() => openComposer(m, "post", true)}>
+                        🗓️ Schedule
+                      </button>
+                    </>
                   )}
                   <a className="btn-mini" href={m.image_data ?? "#"} download={`ai-image-${m.id}.png`}>Download</a>
                   <button className="btn-mini" style={{ color: "#c53030" }} onClick={() => remove(m.id)}>Delete</button>

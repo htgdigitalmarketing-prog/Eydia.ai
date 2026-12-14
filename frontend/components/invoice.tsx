@@ -18,7 +18,7 @@ export function renderInvoiceHtml(inv: InvoiceItem): string {
 
   const paid = inv.status === "paid";
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${esc(inv.number)}</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Billing Receipt ${esc(inv.number)}</title>
   <style>
     *{box-sizing:border-box} body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2d2c;margin:0;padding:32px;background:#fff}
     .wrap{max-width:720px;margin:0 auto}
@@ -45,7 +45,7 @@ export function renderInvoiceHtml(inv: InvoiceItem): string {
         <div class="muted">${[seller.email, seller.phone].filter(Boolean).map(esc).join(" · ")}</div>
       </div>
       <div style="text-align:right">
-        <h1>INVOICE</h1>
+        <h1>BILLING RECEIPT</h1>
         <div class="muted"># ${esc(inv.number ?? "")}</div>
         <div class="muted">Date: ${esc(fmtDate(inv.issued_at))}</div>
         <div style="margin-top:8px"><span class="badge ${paid ? "paid" : "due"}">${paid ? "PAID" : esc((inv.status || "").toUpperCase())}</span></div>
@@ -80,7 +80,7 @@ export function renderInvoiceHtml(inv: InvoiceItem): string {
       </tbody>
     </table>
 
-    <p class="muted" style="margin-top:26px;text-align:center">Thank you for your business. This is a computer-generated invoice.</p>
+    <p class="muted" style="margin-top:26px;text-align:center">Thank you for your business. This is a computer-generated billing receipt.</p>
   </div></body></html>`;
 }
 

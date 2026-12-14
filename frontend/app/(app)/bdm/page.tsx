@@ -42,6 +42,21 @@ function fmtDate(iso: string | null): string {
   } catch { return "—"; }
 }
 
+// Format a Date for an <input type="datetime-local"> value (local time).
+function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// Default next follow-up suggestion: tomorrow at 10:00.
+function defaultFollow(): Date {
+  const d = new Date(Date.now() + 24 * 3600_000);
+  d.setHours(10, 0, 0, 0);
+  return d;
+}
+function followOverdue(iso: string | null): boolean {
+  return !!iso && new Date(iso).getTime() < Date.now();
+}
+
 function initialsOf(lead: BdmLead): string {
   const base = (lead.name || lead.email || lead.phone || "?").trim();
   const parts = base.split(/\s+/).filter(Boolean);
@@ -75,6 +90,10 @@ export default function BdmLeadsPage() {
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
+  const [followFor, setFollowFor] = useState<BdmLead | null>(null);
+  const [followDraft, setFollowDraft] = useState("");
+  const [savingFollow, setSavingFollow] = useState(false);
+
   const load = useCallback(() => {
     const token = getToken();
     if (!token) return;
@@ -91,6 +110,8 @@ export default function BdmLeadsPage() {
   }, [load, search]);
 
   async function changeStatus(lead: BdmLead, next: string) {
+    // Choosing "Follow-up" opens the date/time picker so a next follow-up is set.
+    if (next === "FOLLOW_UP") { openFollow({ ...lead, status: "FOLLOW_UP" }); return; }
     const token = getToken();
     if (!token) return;
     setBusyId(lead.id);
@@ -100,6 +121,39 @@ export default function BdmLeadsPage() {
       load();
     } catch (err) { setError(err as ApiError); }
     finally { setBusyId(null); }
+  }
+
+  function openFollow(lead: BdmLead) {
+    setFollowFor(lead);
+    setFollowDraft(lead.follow_up_at ? toLocalInput(new Date(lead.follow_up_at)) : toLocalInput(defaultFollow()));
+  }
+
+  async function saveFollow(e: React.FormEvent) {
+    e.preventDefault();
+    const token = getToken();
+    if (!token || !followFor) return;
+    setSavingFollow(true);
+    try {
+      const iso = followDraft ? new Date(followDraft).toISOString() : null;
+      // Setting a follow-up also moves the lead into the Follow-up stage.
+      await api.bdm.updateLead(token, followFor.id, { follow_up_at: iso, status: "FOLLOW_UP" });
+      setNotice(iso ? `Follow-up set for ${followFor.name || "lead"} — ${fmtDate(iso)}` : "Follow-up cleared.");
+      setFollowFor(null);
+      load();
+    } catch (err) { setError(err as ApiError); }
+    finally { setSavingFollow(false); }
+  }
+
+  async function clearFollow() {
+    const token = getToken();
+    if (!token || !followFor) return;
+    setSavingFollow(true);
+    try {
+      await api.bdm.updateLead(token, followFor.id, { follow_up_at: null });
+      setFollowFor(null);
+      load();
+    } catch (err) { setError(err as ApiError); }
+    finally { setSavingFollow(false); }
   }
 
   async function logCall(lead: BdmLead) {
@@ -207,6 +261,7 @@ export default function BdmLeadsPage() {
               onCall={() => logCall(lead)}
               onStatus={(s) => changeStatus(lead, s)}
               onNotes={() => openNotes(lead)}
+              onFollow={() => openFollow(lead)}
             />
           ))}
         </div>
@@ -226,6 +281,33 @@ export default function BdmLeadsPage() {
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                 <button type="button" className="btn-mini" onClick={() => setNotesFor(null)}>Cancel</button>
                 <button className="btn" disabled={savingNote} style={{ padding: "9px 18px" }}>{savingNote ? "Saving…" : "Save notes"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Follow-up date & time picker */}
+      {followFor && (
+        <div className="msg-info-overlay" onClick={() => setFollowFor(null)}>
+          <div className="msg-info-panel" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420, width: "100%" }}>
+            <form onSubmit={saveFollow} style={{ padding: 20 }}>
+              <h3 style={{ margin: "0 0 4px" }}>📅 Schedule follow-up — {followFor.name || followFor.phone || "Lead"}</h3>
+              <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>Pick the next date &amp; time to call this lead back.</p>
+              <div className="field">
+                <label>Next follow-up</label>
+                <input type="datetime-local" value={followDraft} onChange={(e) => setFollowDraft(e.target.value)}
+                  min={toLocalInput(new Date())} required
+                  style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 14 }} />
+              </div>
+              <div style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "center" }}>
+                {followFor.follow_up_at
+                  ? <button type="button" className="btn-mini" style={{ color: "#c53030" }} disabled={savingFollow} onClick={clearFollow}>Clear follow-up</button>
+                  : <span />}
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button type="button" className="btn-mini" onClick={() => setFollowFor(null)}>Cancel</button>
+                  <button className="btn" disabled={savingFollow || !followDraft} style={{ padding: "9px 18px" }}>{savingFollow ? "Saving…" : "Set follow-up"}</button>
+                </div>
               </div>
             </form>
           </div>
@@ -262,12 +344,13 @@ function StatusPill({ active, onClick, label, count, color, bg }: {
   );
 }
 
-function LeadCard({ lead, busy, onCall, onStatus, onNotes }: {
+function LeadCard({ lead, busy, onCall, onStatus, onNotes, onFollow }: {
   lead: BdmLead;
   busy: boolean;
   onCall: () => void;
   onStatus: (s: string) => void;
   onNotes: () => void;
+  onFollow: () => void;
 }) {
   const tel = dialHref(lead.phone);
   const wa = waHref(lead.phone);
@@ -292,9 +375,18 @@ function LeadCard({ lead, busy, onCall, onStatus, onNotes }: {
               {lead.email && <span className="muted">✉ {lead.email}</span>}
             </div>
             <div className="muted" style={{ fontSize: 12.5, marginTop: 5 }}>
-              Signed up {fmtDate(lead.created_at)}
+              🕒 Signed up {fmtDate(lead.created_at)}
               {lead.last_contacted_at && <> · 📞 Last called {fmtDate(lead.last_contacted_at)}</>}
             </div>
+            {lead.follow_up_at && (
+              <div style={{
+                marginTop: 6, display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700,
+                background: followOverdue(lead.follow_up_at) ? "#fdecec" : "#fff4e3",
+                color: followOverdue(lead.follow_up_at) ? "#dc2626" : "#b45309",
+              }}>
+                {followOverdue(lead.follow_up_at) ? "⚠ Follow-up due" : "📅 Follow-up"} {fmtDate(lead.follow_up_at)}
+              </div>
+            )}
             {lead.notes && (
               <div style={{ marginTop: 9, fontSize: 13, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 10, padding: "8px 11px", whiteSpace: "pre-wrap" }}>
                 📝 {lead.notes}
@@ -324,7 +416,10 @@ function LeadCard({ lead, busy, onCall, onStatus, onNotes }: {
             </select>
             <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: sm.color, fontSize: 11 }}>▼</span>
           </div>
-          <button className="btn-mini" onClick={onNotes} style={{ padding: "8px 10px", fontSize: 13 }}>📝 {lead.notes ? "Edit notes" : "Add notes"}</button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="btn-mini" onClick={onFollow} style={{ flex: 1, padding: "8px 10px", fontSize: 13 }}>📅 {lead.follow_up_at ? "Reschedule" : "Follow-up"}</button>
+            <button className="btn-mini" onClick={onNotes} style={{ flex: 1, padding: "8px 10px", fontSize: 13 }}>📝 {lead.notes ? "Edit notes" : "Notes"}</button>
+          </div>
         </div>
       </div>
     </div>
