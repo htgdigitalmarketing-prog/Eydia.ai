@@ -191,6 +191,9 @@ export const api = {
       request<{ contact: ContactItem }>("/contacts", { method: "POST", body, token }),
     update: (token: string, id: string, body: Record<string, unknown>) =>
       request<{ contact: ContactItem }>(`/contacts/${id}`, { method: "PUT", body, token }),
+    // Remove a contact from the Hot List (strips the "Hot" tag + clears the AI score).
+    unhot: (token: string, id: string) =>
+      request<{ contact: ContactItem }>(`/contacts/${id}/unhot`, { method: "POST", token }),
     remove: (token: string, id: string) =>
       request<{ message: string }>(`/contacts/${id}`, { method: "DELETE", token }),
     import: (token: string, contacts: { phone: string; name?: string; email?: string; company?: string; tag_list?: string }[]) =>

@@ -122,11 +122,16 @@ export default function AutomationsPage() {
 
   // Approved templates power the "Send template" node dropdown (best-effort).
   const [approvedTemplates, setApprovedTemplates] = useState<TemplateItem[]>([]);
+  // Existing tags power the tag node pickers (Add tag / Remove tag / Has tag).
+  const [tagOptions, setTagOptions] = useState<string[]>([]);
   useEffect(() => {
     const token = getToken();
     if (!token) return;
     api.templates.list(token, { status: "APPROVED" })
       .then((res) => setApprovedTemplates(res.templates))
+      .catch(() => {});
+    api.tags.list(token)
+      .then((res) => setTagOptions(res.tags.map((t) => t.name)))
       .catch(() => {});
   }, []);
 
@@ -551,6 +556,10 @@ export default function AutomationsPage() {
 
         {/* Node config panel */}
         <div className="panel" style={{ flex: 1, minWidth: 280 }}>
+          {/* Saved tags for the tag-node pickers (Add tag / Remove tag / Has tag). */}
+          <datalist id="wf-tag-options">
+            {tagOptions.map((t) => <option key={t} value={t} />)}
+          </datalist>
           {selNode ? (
             <>
               <h3 style={{ fontSize: 14, marginBottom: 8 }}>Node: {selNode.type.replace(/_/g, " ")}</h3>
@@ -619,8 +628,9 @@ export default function AutomationsPage() {
 
                   {(selNode.type === "add_tag" || selNode.type === "remove_tag") && (
                     <div className="field">
-                      <label style={{ fontSize: 12 }}>Tag name</label>
+                      <label style={{ fontSize: 12 }}>Tag name <span className="muted">(pick a saved tag or type a new one)</span></label>
                       <input
+                        list="wf-tag-options"
                         value={(selNode.config?.tag as string) ?? ""}
                         onChange={(e) => updateNodeConfig(selNode.node_key, { ...selNode.config, tag: e.target.value })}
                         placeholder="vip"
@@ -656,8 +666,9 @@ export default function AutomationsPage() {
 
                   {selNode.type === "condition_has_tag" && (
                     <div className="field">
-                      <label style={{ fontSize: 12 }}>Tag to check</label>
+                      <label style={{ fontSize: 12 }}>Tag to check <span className="muted">(pick a saved tag or type a new one)</span></label>
                       <input
+                        list="wf-tag-options"
                         value={(selNode.config?.tag as string) ?? ""}
                         onChange={(e) => updateNodeConfig(selNode.node_key, { ...selNode.config, tag: e.target.value })}
                         placeholder="vip"

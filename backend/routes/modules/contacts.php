@@ -14,7 +14,8 @@ Route::prefix('contacts')->group(function () {
     Route::middleware('plan')->group(function () {
         Route::post('/', [ContactController::class, 'store']);
         Route::post('/import', [ContactController::class, 'import']);
-        //Route::put('/{uuid}/hot', [ContactController::class, 'setHot']);
+        // Remove a contact from the Hot List (strip the Hot tag + clear AI score).
+        Route::post('/{uuid}/unhot', [ContactController::class, 'unhot']);
         Route::put('/{uuid}', [ContactController::class, 'update']);
         Route::delete('/{uuid}', [ContactController::class, 'destroy']);
     });

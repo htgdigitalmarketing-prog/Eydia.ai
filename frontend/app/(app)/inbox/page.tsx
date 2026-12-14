@@ -512,6 +512,24 @@ export default function InboxPage() {
     }
   }
 
+  // Remove the active chat's contact from the Hot List.
+  const [removingHot, setRemovingHot] = useState(false);
+  async function removeFromHotList() {
+    const token = getToken();
+    const contactId = activeConv?.contact?.id;
+    if (!token || !contactId) return;
+    setRemovingHot(true);
+    try {
+      await api.contacts.unhot(token, contactId);
+      await loadConversations();
+      showToast("Removed from Hot List.");
+    } catch (err) {
+      showToast((err as ApiError).message || "Could not update.");
+    } finally {
+      setRemovingHot(false);
+    }
+  }
+
   async function sendMediaMessage() {
     const token = getToken();
     if (!token || !activeId || !mediaFile) return;
@@ -1014,6 +1032,14 @@ export default function InboxPage() {
                     </div>
                   )}
                 </div>
+                {/* Remove this contact from the Hot List (only when it's hot). */}
+                {activeConv.contact?.is_hot && (
+                  <button className="btn-mini" disabled={removingHot} onClick={removeFromHotList}
+                    title="Remove this customer from the Hot List"
+                    style={{ color: "#c53030", borderColor: "#f3c2c2", whiteSpace: "nowrap" }}>
+                    {removingHot ? "Removing…" : "🔥 Remove from hot list"}
+                  </button>
+                )}
                 <span className={`window-tag ${activeConv.window_open ? "window-open" : "window-closed"}`} style={{ marginLeft: 0 }}>
                   {activeConv.window_open ? "Window open" : "Window closed"}
                 </span>

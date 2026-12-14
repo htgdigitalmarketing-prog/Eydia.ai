@@ -4,6 +4,7 @@ namespace App\Modules\Contacts\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Contact;
+use App\Models\Tag;
 use App\Modules\Contacts\Resources\ContactResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,6 +110,7 @@ class ContactController extends Controller
             'country' => $data['country'] ?? null,
             'tag_list' => $this->tagText($data),
         ]);
+        $this->syncTagRecords($tenantId, $contact->tag_list);
 
         return $this->ok(['contact' => new ContactResource($contact->load('assignedAgent'))], 201);
     }
@@ -139,8 +141,34 @@ class ContactController extends Controller
         if (array_key_exists('tags', $data) || array_key_exists('tag_list', $data)) {
             $before = collect($contact->tagNames())->map(fn ($t) => mb_strtolower($t));
             $contact->update(['tag_list' => $this->tagText($data)]);
+            $this->syncTagRecords($contact->tenant_id, $contact->tag_list);
             $this->fireTagAutomations($contact->fresh(), $before);
         }
+
+        return $this->ok(['contact' => new ContactResource($contact->fresh(['assignedAgent']))]);
+    }
+
+    /**
+     * Remove a contact from the Hot List: strip the "Hot" tag from tag_list and
+     * clear the AI's stored hot score/reason. The contact itself is kept.
+     */
+    public function unhot(string $uuid): JsonResponse
+    {
+        $this->authorize('contacts.update');
+
+        $contact = Contact::where('uuid', $uuid)->firstOrFail();
+
+        $names = collect($contact->tagNames())
+            ->reject(fn ($t) => mb_strtolower($t) === mb_strtolower(Contact::HOT_TAG))
+            ->values();
+
+        $meta = $contact->meta ?? [];
+        unset($meta['hot']);
+
+        $contact->update([
+            'tag_list' => $names->implode(', '),
+            'meta' => $meta,
+        ]);
 
         return $this->ok(['contact' => new ContactResource($contact->fresh(['assignedAgent']))]);
     }
@@ -216,6 +244,7 @@ class ContactController extends Controller
             $tagText = $this->tagText($row);
             if ($tagText !== null) {
                 $contact->update(['tag_list' => $tagText]);
+                $this->syncTagRecords($tenantId, $tagText);
             }
         }
 
@@ -249,6 +278,39 @@ class ContactController extends Controller
             ->implode(', ');
 
         return $text === '' ? null : mb_substr($text, 0, 500);
+    }
+
+    /**
+     * Register each tag used on a contact as a Tag record, so tags added on the
+     * Contacts page show up in the global tag list — used by campaign targeting
+     * and the tag automations. Best-effort; never blocks saving the contact.
+     */
+    private function syncTagRecords(int $tenantId, ?string $tagList): void
+    {
+        if (! $tagList) {
+            return;
+        }
+        try {
+            foreach (preg_split('/[,;|]/', $tagList) as $raw) {
+                $name = trim((string) $raw);
+                if ($name === '' || mb_strtolower($name) === mb_strtolower(Contact::HOT_TAG)) {
+                    continue; // skip the AI-managed "Hot" tag
+                }
+                // Case-insensitive match so "VIP" and "vip" don't both get created.
+                $exists = Tag::where('tenant_id', $tenantId)
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                    ->exists();
+                if (! $exists) {
+                    Tag::create([
+                        'tenant_id' => $tenantId,
+                        'name' => $name,
+                        'color' => '#' . substr(md5($name), 0, 6),
+                    ]);
+                }
+            }
+        } catch (\Throwable) {
+            // ignore — tag registration is a convenience, not critical
+        }
     }
 
     /**

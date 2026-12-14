@@ -30,6 +30,7 @@ export default function HotListPage() {
   const [search, setSearch] = useState("");
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
     const token = getToken();
@@ -52,6 +53,22 @@ export default function HotListPage() {
     const t = setInterval(() => load(true), 30000);
     return () => clearInterval(t);
   }, [load]);
+
+  async function removeHot(c: ContactItem) {
+    const token = getToken();
+    if (!token) return;
+    setRemovingId(c.id);
+    // Optimistic: drop it from the list straight away.
+    setContacts((cs) => cs.filter((x) => x.id !== c.id));
+    try {
+      await api.contacts.unhot(token, c.id);
+    } catch (err) {
+      setError((err as ApiError).message);
+      await load(true);
+    } finally {
+      setRemovingId(null);
+    }
+  }
 
   async function scanChats() {
     const token = getToken();
@@ -138,6 +155,9 @@ export default function HotListPage() {
                   <td style={{ padding: "12px 14px", textAlign: "right", whiteSpace: "nowrap" }}>
                     <a className="btn-mini" style={{ textDecoration: "none" }}
                       href={`/inbox?contact=${c.wa_id || c.phone}`}>WhatsApp</a>
+                    <button className="btn-mini" style={{ marginLeft: 6, color: "#c53030" }}
+                      disabled={removingId === c.id} title="Remove from Hot List"
+                      onClick={() => removeHot(c)}>{removingId === c.id ? "…" : "✕ Remove"}</button>
                   </td>
                 </tr>
               ))}
