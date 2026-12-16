@@ -87,9 +87,17 @@ function GbpDashboard() {
   // time (Connect Google until linked, then Sync Profile).
   const [googleConnected, setGoogleConnected] = useState(false);
   const [connReady, setConnReady] = useState(false); // first connection check done
+  // Whether the account has ever completed a sync. Persisted on the Integration
+  // row (last_synced_at), so it survives reloads even when the sync returned 0
+  // locations — a connected account with no GBP locations must NOT stay stuck
+  // behind the "Sync" gate forever.
+  const [hasSynced, setHasSynced] = useState(false);
   useEffect(() => {
     const t = getToken(); if (!t) return;
-    const load = () => api.gbp.connection(t).then((c) => setGoogleConnected(!!c.connected)).catch(() => {}).finally(() => setConnReady(true));
+    const load = () => api.gbp.connection(t).then((c) => {
+      setGoogleConnected(!!c.connected);
+      if (c.last_synced_at) setHasSynced(true);
+    }).catch(() => {}).finally(() => setConnReady(true));
     load();
     const iv = setInterval(load, 5000); // reflect connection soon after OAuth returns
     return () => clearInterval(iv);
@@ -99,7 +107,7 @@ function GbpDashboard() {
     const token = getToken();
     if (!token) return;
     setBusy(true); setSyncStatus("syncing");
-    try { const r = await api.gbp.sync(token); toast(r.message, "success"); setSyncStatus("synced"); loadOverview(); }
+    try { const r = await api.gbp.sync(token); toast(r.message, "success"); setSyncStatus("synced"); setHasSynced(true); loadOverview(); }
     catch (e) { toastError(e as ApiError); setSyncStatus("failed"); } finally { setBusy(false); }
   }
 
@@ -111,7 +119,10 @@ function GbpDashboard() {
   const gateStage: "connect" | "sync" | null =
     (!overview || !connReady) ? null
       : !googleConnected ? "connect"
-      : locations.length === 0 ? "sync"
+      // Clear the Sync gate once there is at least one location OR the account has
+      // already synced (even if it returned 0 locations) — otherwise a connected
+      // account with no Google locations is blocked forever.
+      : (locations.length === 0 && !hasSynced && syncStatus !== "synced") ? "sync"
       : null;
 
   return (
