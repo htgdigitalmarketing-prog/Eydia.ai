@@ -333,6 +333,11 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
     if (!(await confirmDialog({ title: "Disconnect this location?", message: `"${name}" will be disconnected. Its slot stays reserved for this same location — only it can reconnect, and it still counts toward your plan limit.`, confirmText: "Disconnect", danger: true }))) return;
     try { await api.gbp.disconnectLocation(t, id); onReload(); } catch (e) { toastError(e as ApiError); }
   }
+  async function disconnectGoogle() {
+    const t = getToken(); if (!t) return;
+    if (!(await confirmDialog({ title: "Disconnect Google account?", message: "This unlinks your Google Business Profile account from Eydia and removes the locations & reviews synced from it. Your Google listing itself is NOT affected — you can reconnect anytime.", confirmText: "Disconnect Google", danger: true }))) return;
+    try { await api.gbp.disconnect(t); toast("Google account disconnected.", "success"); onReload(); } catch (e) { toastError(e as ApiError); }
+  }
   async function removeLoc(id: string, name: string) {
     const t = getToken(); if (!t) return;
     if (!(await confirmDialog({ message: `Permanently remove "${name}" and its reviews/posts? It won't come back on the next Sync.`, confirmText: "Remove", danger: true }))) return;
@@ -358,6 +363,15 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
         onClick={() => setSwitchPopup(true)}>
         🔁 Switch Profile
       </button>
+      {/* Disconnect the linked Google account (free action). Lets the user unlink
+          the current Google account and connect a different one. */}
+      {googleConnected && (
+        <button className="btn" title="Disconnect your Google account from Eydia"
+          style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 700, width: "auto", background: "var(--card,#fff)", color: "#dc2626", border: "1px solid #dc2626", boxShadow: "none" }}
+          onClick={disconnectGoogle}>
+          🔌 Disconnect Google
+        </button>
+      )}
       {/* Open the ACTIVE business on Google so the client can see their live
           listing. Built from the active location's name + address — always
           resolves to the right Google Business Profile. */}
