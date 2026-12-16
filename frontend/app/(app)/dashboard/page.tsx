@@ -111,6 +111,14 @@ export default function DashboardHub() {
     ? "Platform account"
     : `${user.tenant?.company_name ?? user.tenant?.name ?? "Your workspace"} · ${user.subscription?.plan_name ?? "No plan"}`;
 
+  // Only show the dashboards the user's plan actually grants (product scope first,
+  // then the plan's feature flags). Dashboards not in the plan are hidden, not
+  // shown as "Locked".
+  const visibleCards = (productCtx
+    ? CARDS.filter((c) => c.key === (productCtx === "gbp" ? "dash_gbp" : "dash_whatsapp"))
+    : CARDS
+  ).filter((c) => hasFeature(user, c.key));
+
   return (
     <div className="hub">
       <div className="hub-top">
@@ -202,37 +210,37 @@ export default function DashboardHub() {
             )}
           </div>
           <div className="hub-grid">
-            {(productCtx
-              ? CARDS.filter((c) => c.key === (productCtx === "gbp" ? "dash_gbp" : "dash_whatsapp"))
-              : CARDS
-            ).map((c) => {
-              const allowed = hasFeature(user, c.key);
+            {visibleCards.map((c) => {
               const metric = c.key === "dash_whatsapp" ? (kpi.numbers != null ? `${kpi.numbers} number${kpi.numbers === 1 ? "" : "s"} connected` : "Loading…")
                 : c.key === "dash_gbp" ? (kpi.reviews != null ? `${kpi.rating ?? 0}★ · ${kpi.reviews} reviews` : "Loading…")
                 : (kpi.leads != null ? `${kpi.leads} leads · ${kpi.won ?? 0} won` : "Loading…");
               return (
-                <div key={c.key} data-tour={c.key} className={`hub-card ${allowed ? "" : "locked"}`} style={{ ["--card-grad" as string]: c.gradient } as React.CSSProperties}>
+                <div key={c.key} data-tour={c.key} className="hub-card" style={{ ["--card-grad" as string]: c.gradient } as React.CSSProperties}>
                   <span className="hub-card-glow" />
-                  {!allowed && <span className="hub-lock-pill">🔒 Locked</span>}
                   <div className="hub-ic">{c.icon}</div>
                   <div className="hub-tag">{c.tag}</div>
                   <h3 className="hub-title">{c.title}</h3>
                   <p className="hub-desc">{c.desc}</p>
-                  {allowed && (
-                    <div className="hub-metric"><span className="dot" />{metric}</div>
-                  )}
-                  {allowed ? (
-                    <Link href={c.href} className="hub-open">Open dashboard →</Link>
-                  ) : (
-                    <Link href={c.href} className="hub-locked-btn">View access (Access Denied)</Link>
-                  )}
+                  <div className="hub-metric"><span className="dot" />{metric}</div>
+                  <Link href={c.href} className="hub-open">Open dashboard →</Link>
                 </div>
               );
             })}
           </div>
 
+          {visibleCards.length === 0 && (
+            <div className="panel" style={{ textAlign: "center", padding: "40px 24px", maxWidth: 520, margin: "8px auto 0" }}>
+              <div style={{ fontSize: 44 }}>📦</div>
+              <h3 style={{ margin: "12px 0 6px" }}>No dashboard in your plan yet</h3>
+              <p className="muted" style={{ marginBottom: 18 }}>Your current plan doesn&apos;t include any dashboard. Pick a plan to get started.</p>
+              <Link href="/billing" className="btn" style={{ display: "inline-block", width: "auto", padding: "11px 24px", textDecoration: "none" }}>
+                View plans
+              </Link>
+            </div>
+          )}
+
           <p className="hub-foot">
-            Dashboards marked <strong>Locked</strong> aren&apos;t in your plan — <Link href="/billing">view plans</Link> to unlock them.
+            Only the dashboards included in your plan are shown. Need another? <Link href="/billing">View plans</Link> to add it.
           </p>
         </>
       )}
