@@ -538,6 +538,33 @@ export default function BillingPage() {
                     </div>
                   );
                 })}
+
+                {/* "+ More Plans" card — only when the grid is scoped to one product.
+                    Clicking it clears the scope and reveals every available plan. */}
+                {isScoped && (
+                  <button
+                    type="button"
+                    onClick={() => { clearProduct(); setProductCtx(null); }}
+                    className="plan-card"
+                    style={{
+                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                      gap: 10, minHeight: 240, cursor: "pointer", textAlign: "center",
+                      border: "2px dashed var(--accent, #5b6bf5)",
+                      background: "linear-gradient(160deg, rgba(91,107,245,0.06), rgba(16,185,129,0.06))",
+                    }}
+                  >
+                    <span style={{
+                      width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center",
+                      fontSize: 28, fontWeight: 800, color: "#fff",
+                      background: "linear-gradient(135deg, #10b981, #059669)",
+                    }}>+</span>
+                    <span style={{ fontSize: 17, fontWeight: 800 }}>More Plans</span>
+                    <span className="muted" style={{ fontSize: 13, maxWidth: 200 }}>
+                      See all available plans, including {productCtx === "gbp" ? "WhatsApp" : "Google Business Profile"} &amp; combos
+                    </span>
+                    <span style={{ color: "var(--accent, #5b6bf5)", fontWeight: 700, fontSize: 13.5 }}>Show all plans →</span>
+                  </button>
+                )}
               </div>
             )}
             </>

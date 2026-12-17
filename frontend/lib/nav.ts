@@ -6,6 +6,8 @@ export type NavItem = {
   perm?: string;
   /** Plan feature key required. Omit = core feature, always available. */
   feature?: string;
+  /** Visible to the platform super admin only (ignores perm/feature). */
+  superAdminOnly?: boolean;
 };
 
 // ── New information architecture ──────────────────────────────────────────────
@@ -53,7 +55,7 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
       { label: "Social", href: "/social", icon: "📸", perm: "campaigns.view", feature: "social" },
       { label: "Agents", href: "/agents", icon: "🎧", perm: "agents.view" },
       { label: "Analytics", href: "/analytics", icon: "▚", perm: "analytics.view", feature: "reports" },
-      { label: "API & CRM", href: "/api-keys", icon: "🔌", perm: "whatsapp.view" },
+      { label: "API & CRM", href: "/api-keys", icon: "🔌", superAdminOnly: true },
       { label: "WhatsApp Setup", href: "/whatsapp", icon: "✆", perm: "whatsapp.view" },
     ],
   },
@@ -105,6 +107,9 @@ export const BDM_NAV: NavItem[] = [
 export type NavUser = { is_super_admin?: boolean; is_bdm?: boolean; permissions?: string[]; plan_features?: string[] | null };
 
 function allowed(item: NavItem, user: NavUser): boolean {
+  // Super-admin-only items (e.g. API keys) ignore perm/feature and are hidden
+  // from everyone else.
+  if (item.superAdminOnly) return !!user.is_super_admin;
   const perms = new Set(user.permissions ?? []);
   // plan_features null/undefined = no plan → no feature gating (all available).
   const planFeatures = user.plan_features == null ? null : new Set(user.plan_features);

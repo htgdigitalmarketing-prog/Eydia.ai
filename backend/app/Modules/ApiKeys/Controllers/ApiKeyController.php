@@ -16,9 +16,17 @@ class ApiKeyController extends Controller
 {
     use ApiResponse;
 
+    /** API key management is restricted to the platform super admin. */
+    private function guardSuperAdmin(Request $request): void
+    {
+        abort_unless((bool) $request->user()?->is_super_admin, 403, 'API key management is available to the platform admin only.');
+    }
+
     /** List the signed-in user's API keys (never the secret — only metadata). */
     public function index(Request $request): JsonResponse
     {
+        $this->guardSuperAdmin($request);
+
         $keys = $request->user()->tokens()
             ->orderByDesc('created_at')
             ->get()
@@ -37,6 +45,8 @@ class ApiKeyController extends Controller
     /** Create a new API key and return the plaintext ONCE. */
     public function store(Request $request): JsonResponse
     {
+        $this->guardSuperAdmin($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
         ]);
@@ -62,6 +72,8 @@ class ApiKeyController extends Controller
     /** Revoke (permanently delete) one of the user's API keys. */
     public function destroy(Request $request, int $id): JsonResponse
     {
+        $this->guardSuperAdmin($request);
+
         $deleted = $request->user()->tokens()->where('id', $id)->delete();
 
         if (! $deleted) {

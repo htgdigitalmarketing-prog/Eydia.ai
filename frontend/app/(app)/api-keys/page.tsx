@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, ApiKeyItem } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { useUser } from "@/lib/user-context";
 import { PageHeader } from "@/components/PageHeader";
 import { toast, toastError, confirmDialog } from "@/lib/ui";
 
@@ -13,6 +14,7 @@ const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
 export default function ApiKeysPage() {
+  const me = useUser();
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -34,7 +36,7 @@ export default function ApiKeysPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (me.is_super_admin) load(); }, [load, me.is_super_admin]);
 
   async function createKey(e: React.FormEvent) {
     e.preventDefault();
@@ -82,6 +84,14 @@ export default function ApiKeysPage() {
   -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"to":"9198XXXXXXXX","type":"text","body":"Hello from our CRM 👋"}'`;
+
+  if (!me.is_super_admin) {
+    return (
+      <div className="panel" style={{ padding: 30, textAlign: "center" }}>
+        API key management is available to the platform admin only.
+      </div>
+    );
+  }
 
   return (
     <div>
