@@ -330,6 +330,9 @@ export const api = {
     },
     sendLocation: (token: string, conversationId: string, body: { latitude: number; longitude: number; name?: string; address?: string }) =>
       request<{ message: InboxMessage }>(`/whatsapp/conversations/${conversationId}/send-location`, { method: "POST", body, token }),
+    // Pause / resume the AI chatbot for a single chat (human takeover).
+    bot: (token: string, conversationId: string, action: "resume" | "pause") =>
+      request<{ bot_paused: boolean; bot_paused_until: string | null }>(`/whatsapp/conversations/${conversationId}/bot`, { method: "POST", body: { action }, token }),
     deleteMessage: (token: string, conversationId: string, messageId: string) =>
       request<{ message: string }>(`/whatsapp/conversations/${conversationId}/messages/${messageId}`, { method: "DELETE", token }),
     // Analyse recent chats with AI and add interested customers to the Hot List.
@@ -517,6 +520,14 @@ export const api = {
       request<{ order_id: string; amount: number; subtotal: number; tax: number; gst_rate: number; currency: string; key_id: string; pack: CreditPackClient }>(`/credits/packs/${id}/order`, { method: "POST", token }),
     confirmPack: (token: string, body: { pack_id: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
       request<{ message: string; balance: number }>("/credits/packs/confirm", { method: "POST", body, token }),
+  },
+
+  apiKeys: {
+    list: (token: string) => request<{ keys: ApiKeyItem[] }>("/api-keys", { token }),
+    create: (token: string, name: string) =>
+      request<{ id: number; name: string; key: string; created_at: string | null }>("/api-keys", { method: "POST", body: { name }, token }),
+    revoke: (token: string, id: number) =>
+      request<{ message: string }>(`/api-keys/${id}`, { method: "DELETE", token }),
   },
 
   admin: {
@@ -1699,6 +1710,8 @@ export type Conversation = {
   status: string;
   unread_count: number;
   is_bot_active: boolean;
+  bot_paused?: boolean;
+  bot_paused_until?: string | null;
   last_message_at: string | null;
   last_message_preview: string | null;
   window_expires_at: string | null;
@@ -2299,6 +2312,14 @@ export type WalletTxn = {
   balance_after: string;
   description: string | null;
   created_at: string | null;
+};
+
+export type ApiKeyItem = {
+  id: number;
+  name: string;
+  last_used_at: string | null;
+  created_at: string | null;
+  masked: string;
 };
 
 export type InvoiceLineItem = { description: string; amount_minor: number };

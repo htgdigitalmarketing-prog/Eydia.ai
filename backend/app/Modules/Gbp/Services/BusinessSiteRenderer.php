@@ -27,9 +27,18 @@ class BusinessSiteRenderer
         $tagline = $this->e($d['tagline'] ?? '');
         $about = trim((string) ($d['about'] ?? ''));
         $services = array_values(array_filter((array) ($d['services'] ?? [])));
+        $whatsapp = preg_replace('/\D+/', '', (string) ($d['whatsapp'] ?? $phone));
+        $hours = array_values(array_filter((array) ($d['hours'] ?? [])));
+        $mapEmbed = $this->e((string) ($d['map_embed'] ?? ''));
 
-        $ctas = '<a class="btn btn-grad" href="' . $this->telHref($phone) . '">📞 Call now</a>'
-            . '<a class="btn btn-ghost" href="' . $mapsUrl . '" target="_blank" rel="noopener">🧭 Directions</a>';
+        $ctas = '';
+        if ($phone !== '') {
+            $ctas .= '<a class="btn btn-grad" href="' . $this->telHref($phone) . '">📞 Call now</a>';
+        }
+        if ($whatsapp !== '') {
+            $ctas .= '<a class="btn btn-wa" href="https://wa.me/' . $this->e($whatsapp) . '" target="_blank" rel="noopener">💬 WhatsApp</a>';
+        }
+        $ctas .= '<a class="btn btn-ghost" href="' . $mapsUrl . '" target="_blank" rel="noopener">🧭 Directions</a>';
         if ($website !== '') {
             $ctas .= '<a class="btn btn-ghost" href="' . $this->e($website) . '" target="_blank" rel="noopener">🌐 Website</a>';
         }
@@ -66,6 +75,7 @@ class BusinessSiteRenderer
   .wrap{max-width:960px;margin:0 auto;padding:0 20px;}
   .btn{display:inline-flex;align-items:center;gap:7px;padding:12px 20px;border-radius:12px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;}
   .btn-grad{background:var(--grad);color:#fff;box-shadow:0 10px 24px rgba(76,87,216,.3);}
+  .btn-wa{background:#25d366;color:#fff;box-shadow:0 10px 24px rgba(37,211,102,.32);}
   .btn-ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(6px);}
   .hero{background:var(--grad);color:#fff;padding:54px 0 60px;position:relative;overflow:hidden;}
   .hero::after{content:"";position:absolute;right:-80px;top:-80px;width:320px;height:320px;border-radius:50%;background:rgba(255,255,255,.12);}
@@ -110,6 +120,18 @@ class BusinessSiteRenderer
   .about p{margin:0 0 14px;font-size:15px;color:#36414f;}.about p:last-child{margin-bottom:0;}
   .services{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:760px;margin:16px auto 0;}
   .svc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font-weight:600;font-size:14px;}
+  .contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:860px;margin:0 auto;align-items:start;}
+  .contact-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;}
+  .contact-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;font-size:14px;color:#36414f;}
+  .contact-row:last-child{margin-bottom:0;} .contact-row .ic{font-size:17px;line-height:1.3;}
+  .contact-row a{color:#2160ef;font-weight:600;text-decoration:none;word-break:break-word;}
+  .hours-list{list-style:none;margin:8px 0 0;padding:0;}
+  .hours-list li{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:#36414f;padding:4px 0;border-bottom:1px dashed var(--line);}
+  .hours-list li:last-child{border-bottom:none;}
+  .map-embed{width:100%;height:260px;border:0;border-radius:16px;}
+  .contact-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+  .contact-cta .btn-grad,.contact-cta .btn-wa{color:#fff;}
+  @media(max-width:720px){.contact-grid{grid-template-columns:1fr;}}
   footer{background:#0f1b2d;color:#aeb8cc;text-align:center;padding:30px 20px;font-size:13px;}
   footer a{color:#fff;font-weight:700;text-decoration:none;}
   .foot-brand{font-weight:800;color:#fff;font-size:15px;margin-bottom:4px;}
@@ -128,6 +150,8 @@ class BusinessSiteRenderer
 
   {$gallery}
   {$reviews}
+
+  {$this->contactSection($name, $address, $phone, $whatsapp, $hours, $mapEmbed, $mapsUrl)}
 
   <footer>
     <div class="foot-brand">{$name}</div>
@@ -185,6 +209,72 @@ HTML;
     <h2>Who we are</h2>
     <div class="card about">{$paras}</div>
     {$svcBlock}
+  </div></section>
+SEC;
+    }
+
+    /**
+     * "Visit us" contact section: address, opening hours, click-to-call /
+     * WhatsApp CTAs and an embedded Google Map. Always shown when we have at
+     * least an address or a phone, so every generated site has a real contact
+     * block — not just a hero.
+     *
+     * @param  array<int,string>  $hours
+     */
+    private function contactSection(string $name, string $address, string $phone, string $whatsapp, array $hours, string $mapEmbed, string $mapsUrl): string
+    {
+        $cleanPhone = preg_replace('/[^0-9+]/', '', $phone);
+        if ($address === '' && $cleanPhone === '' && $hours === []) {
+            return '';
+        }
+
+        $rows = '';
+        if ($address !== '') {
+            $rows .= '<div class="contact-row"><span class="ic">📍</span><div>' . $this->e($address) . '</div></div>';
+        }
+        if ($cleanPhone !== '') {
+            $rows .= '<div class="contact-row"><span class="ic">📞</span><div><a href="' . $this->telHref($phone) . '">' . $this->e($phone) . '</a></div></div>';
+        }
+        if ($whatsapp !== '') {
+            $rows .= '<div class="contact-row"><span class="ic">💬</span><div><a href="https://wa.me/' . $this->e($whatsapp) . '" target="_blank" rel="noopener">Chat on WhatsApp</a></div></div>';
+        }
+
+        $hoursHtml = '';
+        if ($hours !== []) {
+            $items = '';
+            foreach (array_slice($hours, 0, 7) as $h) {
+                $h = (string) $h;
+                if (str_contains($h, ':')) {
+                    [$day, $time] = array_pad(explode(':', $h, 2), 2, '');
+                    $items .= '<li><span>' . $this->e(trim($day)) . '</span><span>' . $this->e(trim($time)) . '</span></li>';
+                } else {
+                    $items .= '<li><span>' . $this->e($h) . '</span><span></span></li>';
+                }
+            }
+            $hoursHtml = '<div class="contact-row"><span class="ic">🕒</span><div style="flex:1"><b>Opening hours</b><ul class="hours-list">' . $items . '</ul></div></div>';
+        }
+
+        $cta = '';
+        if ($cleanPhone !== '') {
+            $cta .= '<a class="btn btn-grad" href="' . $this->telHref($phone) . '">📞 Call now</a>';
+        }
+        if ($whatsapp !== '') {
+            $cta .= '<a class="btn btn-wa" href="https://wa.me/' . $this->e($whatsapp) . '" target="_blank" rel="noopener">💬 WhatsApp us</a>';
+        }
+        $ctaHtml = $cta !== '' ? '<div class="contact-cta">' . $cta . '</div>' : '';
+
+        $map = $mapEmbed !== ''
+            ? '<iframe class="map-embed" src="' . $mapEmbed . '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map"></iframe>'
+            : '<a class="btn btn-grad" href="' . $mapsUrl . '" target="_blank" rel="noopener">🧭 Open in Google Maps</a>';
+
+        return <<<SEC
+  <section style="background:var(--bg)"><div class="wrap">
+    <div class="sec-title">Visit us</div>
+    <h2>Find &amp; contact us</h2>
+    <div class="contact-grid">
+      <div class="contact-card">{$rows}{$hoursHtml}{$ctaHtml}</div>
+      <div>{$map}</div>
+    </div>
   </div></section>
 SEC;
     }

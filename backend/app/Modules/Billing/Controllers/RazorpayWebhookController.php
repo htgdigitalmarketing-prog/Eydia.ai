@@ -150,11 +150,21 @@ class RazorpayWebhookController extends Controller
 
         $tenantId = (int) $tenantId;
 
+        // Honour the purchased billing cycle (monthly/quarterly/6-month/yearly) so
+        // the period and the receipt reflect the real duration, not just 1 month.
+        $cycle = isset($notes['cycle']) ? \App\Support\BillingCycle::normalize($notes['cycle']) : null;
+        $months = $cycle
+            ? \App\Support\BillingCycle::months($cycle)
+            : ($plan->billing_period === 'yearly' ? 12 : 1);
+        $durationLabel = $months % 12 === 0
+            ? (intdiv($months, 12) === 1 ? '1 year' : intdiv($months, 12) . ' years')
+            : ($months === 1 ? '1 month' : "{$months} months");
+
         $attributes = [
             'plan_id' => $plan->id,
             'status' => 'active',
             'current_period_start' => now(),
-            'current_period_end' => $plan->billing_period === 'yearly' ? now()->addYear() : now()->addMonth(),
+            'current_period_end' => now()->addMonths($months),
         ];
 
         $subscription = Subscription::withoutGlobalScopes()
@@ -190,7 +200,7 @@ class RazorpayWebhookController extends Controller
             'gateway' => 'razorpay',
             'gateway_invoice_id' => $paymentId,
             'line_items' => [[
-                'description' => $plan->name . ' plan (' . ($plan->billing_period === 'yearly' ? '1 year' : '1 month') . ')',
+                'description' => $plan->name . ' plan (' . $durationLabel . ')',
                 'amount_minor' => $base,
             ]],
             'meta' => [
@@ -198,7 +208,8 @@ class RazorpayWebhookController extends Controller
                 'razorpay_order_id' => $orderId,
                 'gst_rate' => $rate,
                 'plan_name' => $plan->name,
-                'billing_period' => $plan->billing_period,
+                'billing_period' => $durationLabel,
+                'billing_months' => $months,
                 'period_start' => $subscription->current_period_start?->toDateString(),
                 'period_end' => $subscription->current_period_end?->toDateString(),
             ],

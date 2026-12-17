@@ -1584,8 +1584,8 @@ function WebsiteTab({ hasLocations, activeLoc }: { hasLocations: boolean; active
   const features = [
     { icon: "✍️", t: "AI-written copy", s: "Tagline, about & services" },
     { icon: "⭐", t: "Live reviews", s: "Your Google reviews, embedded" },
-    { icon: "📍", t: "Map & location", s: "Directions built in" },
-    { icon: "📞", t: "Call & directions", s: "One-tap buttons for customers" },
+    { icon: "🗺️", t: "Map, address & hours", s: "Embedded map + opening times" },
+    { icon: "💬", t: "WhatsApp & call", s: "One-tap chat & call buttons" },
     { icon: "🖼️", t: "Photo gallery", s: "Your published GBP photos" },
     { icon: "🌐", t: "Live shareable URL", s: "Send it anywhere in seconds" },
   ];

@@ -184,7 +184,7 @@ class BillingController extends Controller
         if ($total <= 0) {
             $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
             $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle);
-            $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'free', null);
+            $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'free', null, $cycle);
             return $this->ok([
                 'free' => true,
                 'subscription' => $this->subscriptionArray($subscription),
@@ -253,7 +253,7 @@ class BillingController extends Controller
             // Free plan (or coupon that zeroes it) — no mandate needed.
             $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
             $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle);
-            $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'free', null);
+            $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'free', null, $cycle);
 
             return $this->ok(['free' => true, 'subscription' => $this->subscriptionArray($subscription)]);
         }
@@ -307,7 +307,7 @@ class BillingController extends Controller
             'gateway' => 'razorpay',
             'gateway_subscription_id' => $data['razorpay_subscription_id'],
         ]);
-        $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id']);
+        $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id'], $cycle);
 
         Log::info('billing.verifySubscription: autopay active', ['plan' => $plan->name, 'sub' => $data['razorpay_subscription_id']]);
 
@@ -348,7 +348,7 @@ class BillingController extends Controller
         [$base, $rate, $tax, $total] = $this->amounts($plan, $cycle, $data['coupon'] ?? null);
         $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
         $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle);
-        $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id']);
+        $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id'], $cycle);
 
         Log::info('billing.verify: plan activated', ['plan' => $plan->name, 'subscription_id' => $subscription->id]);
 
@@ -421,10 +421,18 @@ class BillingController extends Controller
     }
 
     /** Create a paid/free invoice snapshotting seller + customer + GST. */
-    private function generateInvoice(Subscription $subscription, Plan $plan, array $billing, int $base, int $rate, int $tax, int $total, string $status, ?string $paymentId): Invoice
+    private function generateInvoice(Subscription $subscription, Plan $plan, array $billing, int $base, int $rate, int $tax, int $total, string $status, ?string $paymentId, ?string $cycle = null): Invoice
     {
         $seller = InvoiceSetting::current();
         $number = $this->nextInvoiceNumber($seller->invoice_prefix ?: 'INV');
+
+        // The REAL purchased duration drives the receipt wording, not the plan's
+        // base billing_period (a monthly-priced plan bought for 6 months must read
+        // "6 months", never "monthly"). Fall back to the plan period when no cycle.
+        $months = $cycle
+            ? \App\Support\BillingCycle::months($cycle)
+            : ($plan->billing_period === 'yearly' ? 12 : 1);
+        $durationLabel = $this->durationLabel($months);
 
         return Invoice::create([
             'tenant_id' => $subscription->tenant_id,
@@ -438,7 +446,7 @@ class BillingController extends Controller
             'gateway' => $status === 'free' ? 'none' : 'razorpay',
             'gateway_invoice_id' => $paymentId,
             'line_items' => [[
-                'description' => $plan->name . ' plan (' . ($plan->billing_period === 'yearly' ? '1 year' : '1 month') . ')',
+                'description' => $plan->name . ' plan (' . $durationLabel . ')',
                 'amount_minor' => $base,
             ]],
             'meta' => [
@@ -452,13 +460,26 @@ class BillingController extends Controller
                 ],
                 'gst_rate' => $rate,
                 'plan_name' => $plan->name,
-                'billing_period' => $plan->billing_period,
+                'billing_period' => $durationLabel,
+                'billing_months' => $months,
                 'period_start' => $subscription->current_period_start?->toDateString(),
                 'period_end' => $subscription->current_period_end?->toDateString(),
             ],
             'issued_at' => now(),
             'paid_at' => now(),
         ]);
+    }
+
+    /** "1 month" / "6 months" / "1 year" / "2 years" from a month count. */
+    private function durationLabel(int $months): string
+    {
+        if ($months % 12 === 0) {
+            $y = intdiv($months, 12);
+
+            return $y === 1 ? '1 year' : "{$y} years";
+        }
+
+        return $months === 1 ? '1 month' : "{$months} months";
     }
 
     /** Sequential, human-readable invoice number: PREFIX-YYYY-000123. */

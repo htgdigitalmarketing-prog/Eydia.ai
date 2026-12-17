@@ -53,6 +53,7 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
       { label: "Social", href: "/social", icon: "📸", perm: "campaigns.view", feature: "social" },
       { label: "Agents", href: "/agents", icon: "🎧", perm: "agents.view" },
       { label: "Analytics", href: "/analytics", icon: "▚", perm: "analytics.view", feature: "reports" },
+      { label: "API & CRM", href: "/api-keys", icon: "🔌", perm: "whatsapp.view" },
       { label: "WhatsApp Setup", href: "/whatsapp", icon: "✆", perm: "whatsapp.view" },
     ],
   },

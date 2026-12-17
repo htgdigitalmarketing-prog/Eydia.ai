@@ -80,6 +80,16 @@ function TopBar({ user, onMenuToggle }: { user: User; onMenuToggle: () => void }
       <button className="menu-toggle" onClick={onMenuToggle} aria-label="Toggle menu">☰</button>
       <div className="appbar-title">{user.tenant?.company_name ?? user.tenant?.name ?? "Eydia.ai"}</div>
       <div className="appbar-actions">
+        {!user.is_super_admin && !user.is_bdm && (
+          <Link href="/billing" title="Add more plans / upgrade" data-tour="more-plans-top" style={{
+            display: "inline-flex", alignItems: "center", gap: 6, textDecoration: "none",
+            padding: "8px 14px", borderRadius: 10, fontSize: 13, fontWeight: 800, color: "#fff",
+            background: "linear-gradient(135deg,#16a34a,#0ea371)", border: "none",
+            boxShadow: "0 6px 16px rgba(16,163,113,.28)", whiteSpace: "nowrap",
+          }}>
+            <span style={{ fontSize: 15, lineHeight: 1 }}>➕</span> More Plans
+          </Link>
+        )}
         <CreditsChip />
         <AssistantWidget />
         <div style={{ position: "relative" }}>
@@ -230,6 +240,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               );
             })()}
           </nav>
+          {/* Prominent upsell: buy / add more plans (GBP, WhatsApp, Leads). Hidden
+              for the super admin and the BDM desk. */}
+          {!user.is_super_admin && !user.is_bdm && (
+            <Link href="/billing" onClick={() => setSidebarOpen(false)} data-tour="more-plans-side"
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                margin: "16px 0 0", padding: "12px 14px", borderRadius: 12, textDecoration: "none",
+                fontSize: 14, fontWeight: 800, color: "#fff",
+                background: "linear-gradient(135deg,#16a34a,#0ea371)",
+                boxShadow: "0 6px 16px rgba(16,163,113,.28)",
+              }}>
+              <span style={{ fontSize: 17, lineHeight: 1 }}>➕</span> More Plans
+            </Link>
+          )}
           <div style={{ marginTop: 24, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
             <div className="side-user" data-tour="profile">
               <div className="side-avatar">

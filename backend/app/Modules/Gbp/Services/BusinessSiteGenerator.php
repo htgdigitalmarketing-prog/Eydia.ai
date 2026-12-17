@@ -161,6 +161,9 @@ class BusinessSiteGenerator
             ->limit(9)->pluck('image_url')->all();
 
         $query = urlencode(trim(($loc->name ?: '') . ' ' . ($loc->address ?: '')));
+        $meta = $loc->meta ?? [];
+        $hours = $this->normalizeHours($meta['hours'] ?? null);
+        $whatsapp = preg_replace('/\D+/', '', (string) $loc->phone);
 
         // Landing-page copy (tagline + about + services) written from the real
         // business facts, so the generated site is a proper marketing landing
@@ -188,6 +191,9 @@ class BusinessSiteGenerator
             'review_count' => (int) $loc->review_count,
             'is_verified' => (bool) $loc->is_verified,
             'maps_url' => "https://www.google.com/maps/search/?api=1&query={$query}",
+            'map_embed' => "https://www.google.com/maps?q={$query}&output=embed",
+            'hours' => $hours,
+            'whatsapp' => $whatsapp,
             'tagline' => $copy['tagline'] ?? '',
             'about' => $copy['about'] ?? '',
             'services' => array_values($copy['services'] ?? []),
@@ -241,7 +247,9 @@ class BusinessSiteGenerator
                 'about' => "{$name} is a trusted {$cat}" . ($address !== '' ? " serving {$address}" : '') . '. '
                     . 'We focus on quality, reliability and friendly service for every customer. '
                     . 'Get in touch today to see how we can help you.',
-                'services' => [],
+                // Even without AI, ship a few sensible, category-aware highlights so
+                // the Services section is never empty.
+                'services' => $this->defaultServices($category),
             ];
         }
 
@@ -252,6 +260,84 @@ class BusinessSiteGenerator
             'about' => trim((string) $parsed['about']),
             'services' => array_slice($clean($parsed['services'] ?? []), 0, 8),
         ];
+    }
+
+    /**
+     * Normalise Google's opening-hours into a simple list of "Day: time" strings
+     * for display. Accepts a plain string, a {day: hours} map, or Google's
+     * regularHours.periods structure; returns [] when there is nothing usable.
+     *
+     * @return array<int,string>
+     */
+    private function normalizeHours(mixed $hours): array
+    {
+        if (is_string($hours)) {
+            $hours = trim($hours);
+
+            return $hours !== '' ? array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $hours)))) : [];
+        }
+
+        if (! is_array($hours) || $hours === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($hours as $key => $val) {
+            if (is_string($key) && (is_string($val) || is_numeric($val))) {
+                // {"Monday":"9am-6pm", ...}
+                $out[] = ucfirst((string) $key) . ': ' . trim((string) $val);
+            } elseif (is_array($val)) {
+                // Google periods: {openDay, openTime, closeDay, closeTime} or similar.
+                $day = (string) ($val['openDay'] ?? $val['day'] ?? '');
+                $open = (string) ($val['openTime'] ?? $val['open'] ?? '');
+                $close = (string) ($val['closeTime'] ?? $val['close'] ?? '');
+                $line = trim(ucfirst(strtolower($day)) . ': ' . trim($open . ($close !== '' ? ' – ' . $close : '')));
+                if (trim($line, ': ') !== '') {
+                    $out[] = $line;
+                }
+            } elseif (is_string($val) && trim($val) !== '') {
+                $out[] = trim($val);
+            }
+        }
+
+        return array_slice(array_values(array_filter($out)), 0, 7);
+    }
+
+    /**
+     * A few generic, category-aware highlight chips for the Services section when
+     * AI copy is unavailable, so the landing page still looks complete.
+     *
+     * @return array<int,string>
+     */
+    private function defaultServices(string $category): array
+    {
+        $base = ['Trusted local service', 'Experienced team', 'Fair, transparent pricing', 'Friendly support'];
+        $cat = strtolower($category);
+
+        $byKeyword = [
+            'restaurant' => ['Dine-in & takeaway', 'Fresh daily menu', 'Online ordering'],
+            'cafe' => ['Fresh coffee', 'Snacks & desserts', 'Cozy seating'],
+            'salon' => ['Haircut & styling', 'Grooming', 'Bridal packages'],
+            'spa' => ['Relaxing therapies', 'Skin care', 'Massage'],
+            'clinic' => ['Expert consultation', 'Modern equipment', 'Caring staff'],
+            'hospital' => ['Expert doctors', '24/7 care', 'Modern facilities'],
+            'dental' => ['Checkups & cleaning', 'Painless treatment', 'Smile makeovers'],
+            'gym' => ['Modern equipment', 'Personal training', 'Flexible memberships'],
+            'hotel' => ['Comfortable rooms', 'Great hospitality', 'Easy booking'],
+            'real estate' => ['Property buying & selling', 'Site visits', 'End-to-end support'],
+            'electrician' => ['Quick repairs', 'Installations', 'Safety checks'],
+            'plumber' => ['Leak repairs', 'Fittings & installs', 'Emergency service'],
+            'boutique' => ['Latest collections', 'Custom tailoring', 'Personal styling'],
+            'bakery' => ['Fresh bakes daily', 'Custom cakes', 'Party orders'],
+        ];
+
+        foreach ($byKeyword as $kw => $extra) {
+            if (str_contains($cat, $kw)) {
+                return array_slice(array_merge($extra, $base), 0, 6);
+            }
+        }
+
+        return $base;
     }
 
     private function uniqueSlug(string $name): string

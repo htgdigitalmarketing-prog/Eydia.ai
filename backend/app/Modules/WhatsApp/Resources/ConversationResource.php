@@ -14,6 +14,10 @@ class ConversationResource extends JsonResource
             'status' => $this->status,
             'unread_count' => $this->unread_count,
             'is_bot_active' => $this->is_bot_active,
+            // Human-takeover: when the owner/agent replied manually the AI chatbot
+            // is paused until this time, then resumes on its own.
+            'bot_paused_until' => $this->bot_paused_until?->toIso8601String(),
+            'bot_paused' => $this->botIsPausedForHuman(),
             'last_message_at' => $this->last_message_at?->toIso8601String(),
             'last_message_preview' => $this->last_message_preview,
             'window_expires_at' => $this->window_expires_at?->toIso8601String(),

@@ -177,6 +177,9 @@ class InboxController extends Controller
         $conversation->update([
             'last_message_at' => now(),
             'last_message_preview' => Str::limit($message->body, 100),
+            // Owner/agent sent a manual reply → pause the AI chatbot for 15 min
+            // (refreshed on each manual message); it resumes automatically after.
+            'bot_paused_until' => now()->addMinutes(Conversation::BOT_PAUSE_MINUTES),
         ]);
 
         return $this->ok(['message' => new MessageResource($message->load(['sender', 'attachments']))]);
@@ -239,6 +242,9 @@ class InboxController extends Controller
         $conversation->update([
             'last_message_at' => now(),
             'last_message_preview' => Str::limit($message->body, 100),
+            // Owner/agent sent a manual reply → pause the AI chatbot for 15 min
+            // (refreshed on each manual message); it resumes automatically after.
+            'bot_paused_until' => now()->addMinutes(Conversation::BOT_PAUSE_MINUTES),
         ]);
 
         return $this->ok(['message' => new MessageResource($message->load(['sender', 'attachments']))]);
@@ -333,9 +339,39 @@ class InboxController extends Controller
         $conversation->update([
             'last_message_at' => now(),
             'last_message_preview' => Str::limit($bodyPreview, 100),
+            // Owner/agent sent a manual reply → pause the AI chatbot for 15 min
+            // (refreshed on each manual message); it resumes automatically after.
+            'bot_paused_until' => now()->addMinutes(Conversation::BOT_PAUSE_MINUTES),
         ]);
 
         return $this->ok(['message' => new MessageResource($message->load(['sender', 'attachments']))]);
+    }
+
+    /**
+     * Owner control over the AI chatbot for a single chat:
+     *  - action "resume": clear the pause so the AI answers the next message now.
+     *  - action "pause":  mute the AI for this chat (owner is handling it).
+     * The AI also resumes on its own 15 min after the owner's last manual message.
+     */
+    public function botControl(Request $request, string $conversationUuid): JsonResponse
+    {
+        $this->authorize('conversations.reply');
+
+        $conversation = Conversation::where('uuid', $conversationUuid)->firstOrFail();
+        $this->guardConversationAccess($conversation);
+
+        $data = $request->validate(['action' => ['required', 'in:resume,pause']]);
+
+        if ($data['action'] === 'resume') {
+            $conversation->update(['bot_paused_until' => null]);
+        } else {
+            $conversation->pauseBotForHuman();
+        }
+
+        return $this->ok([
+            'bot_paused' => $conversation->fresh()->botIsPausedForHuman(),
+            'bot_paused_until' => $conversation->fresh()->bot_paused_until?->toIso8601String(),
+        ]);
     }
 
     public function deleteMessage(string $conversationUuid, string $messageUuid): JsonResponse

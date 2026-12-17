@@ -530,6 +530,23 @@ export default function InboxPage() {
     }
   }
 
+  // Pause / resume the AI chatbot for the active chat (human takeover).
+  const [botBusy, setBotBusy] = useState(false);
+  async function setBotState(action: "resume" | "pause") {
+    const token = getToken();
+    if (!token || !activeId) return;
+    setBotBusy(true);
+    try {
+      await api.inbox.bot(token, activeId, action);
+      await loadConversations();
+      showToast(action === "resume" ? "AI chatbot resumed for this chat." : "AI chatbot paused — you're handling this chat.");
+    } catch (err) {
+      showToast((err as ApiError).message || "Could not update.");
+    } finally {
+      setBotBusy(false);
+    }
+  }
+
   async function sendMediaMessage() {
     const token = getToken();
     if (!token || !activeId || !mediaFile) return;
@@ -1038,6 +1055,22 @@ export default function InboxPage() {
                     title="Remove this customer from the Hot List"
                     style={{ color: "#c53030", borderColor: "#f3c2c2", whiteSpace: "nowrap" }}>
                     {removingHot ? "Removing…" : "🔥 Remove from hot list"}
+                  </button>
+                )}
+                {/* AI chatbot takeover: when you reply manually the AI pauses for
+                    15 min and resumes on its own. Resume it now, or pause it to
+                    handle this chat yourself. */}
+                {activeConv.bot_paused ? (
+                  <button className="btn-mini" disabled={botBusy} onClick={() => setBotState("resume")}
+                    title="The AI is paused because you're replying. Resume it now."
+                    style={{ color: "#0a7d47", borderColor: "#b6e6cd", whiteSpace: "nowrap" }}>
+                    {botBusy ? "…" : "🤖 AI paused · Resume"}
+                  </button>
+                ) : (
+                  <button className="btn-mini" disabled={botBusy} onClick={() => setBotState("pause")}
+                    title="Pause the AI chatbot so you can handle this chat yourself"
+                    style={{ whiteSpace: "nowrap" }}>
+                    {botBusy ? "…" : "🤖 AI on · Pause"}
                   </button>
                 )}
                 <span className={`window-tag ${activeConv.window_open ? "window-open" : "window-closed"}`} style={{ marginLeft: 0 }}>

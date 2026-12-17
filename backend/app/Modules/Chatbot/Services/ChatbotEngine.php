@@ -49,6 +49,19 @@ class ChatbotEngine
             return;
         }
 
+        // Human takeover: the moment the owner/agent types a manual reply we pause
+        // the AI for 15 minutes (refreshed on every owner message). While that
+        // window is open the owner is handling the chat, so the AI stays silent.
+        // It resumes on its own once 15 minutes pass with no further owner message
+        // and the customer writes again.
+        if ($conversation->botIsPausedForHuman()) {
+            Log::info('chatbot: skipped — owner is handling this chat (AI paused)', [
+                'conversation' => $conversation->id,
+                'resumes_at' => optional($conversation->bot_paused_until)->toIso8601String(),
+            ]);
+            return;
+        }
+
         // A tapped quick-reply/list button arrives as 'interactive' or 'button';
         // the button's title is already in $body, so treat it like plain text and
         // let the keyword rules match it (powers the button-driven lead funnel).

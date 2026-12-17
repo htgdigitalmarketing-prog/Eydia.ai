@@ -64,6 +64,12 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     // Auth module (public + auth:api-protected endpoints).
     require __DIR__ . '/modules/auth.php';
 
+    // Public CRM / developer API — authenticated by a tenant API key (Bearer
+    // token), NOT the app login. Tenant scoping is applied from the key's owner.
+    Route::prefix('crm')->middleware(['apikey:crm', 'throttle:120,1'])->group(function () {
+        require __DIR__ . '/modules/crm.php';
+    });
+
     // Authenticated, tenant-scoped module routes mount here.
     Route::middleware(['auth:api', 'tenant'])->group(function () {
         Route::get('/ping', fn() => response()->json([
@@ -74,6 +80,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Reachable without an active plan, so a tenant can buy one or ask for help.
         require __DIR__ . '/modules/billing.php';
         require __DIR__ . '/modules/support.php';
+        require __DIR__ . '/modules/apikeys.php';
         require __DIR__ . '/modules/admin.php';
         require __DIR__ . '/modules/bdm.php';
         require __DIR__ . '/modules/devices.php';

@@ -4,15 +4,55 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 const money = (minor: number, currency = "INR") => (currency === "INR" ? "₹" : currency + " ") + (minor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 
+/** Whole months between two dates (rounded to the nearest month, min 1). Used to
+ *  show the REAL plan duration on the receipt instead of trusting a stale
+ *  billing_period label (older invoices stored "monthly" even for 3/6/12-month
+ *  buys). period_start → period_end is the source of truth. */
+function monthsBetween(start: string | null | undefined, end: string | null | undefined): number | null {
+  if (!start || !end) return null;
+  const s = new Date(start), e = new Date(end);
+  if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return null;
+  const days = (e.getTime() - s.getTime()) / 86_400_000;
+  return Math.max(1, Math.round(days / 30.4375));
+}
+
+/** "1 month" / "6 months" / "1 year" / "2 years" from a month count. */
+function durationLabel(months: number): string {
+  if (months % 12 === 0) { const y = months / 12; return y === 1 ? "1 year" : `${y} years`; }
+  return months === 1 ? "1 month" : `${months} months`;
+}
+
+/** The authoritative duration label for an invoice: prefer the real period span,
+ *  then an explicit billing_months, then the stored billing_period label. */
+function invoiceDurationLabel(inv: InvoiceItem): string | null {
+  const m = monthsBetween(inv.meta?.period_start, inv.meta?.period_end);
+  if (m) return durationLabel(m);
+  const bp = inv.meta?.billing_period;
+  if (!bp) return null;
+  if (bp === "monthly") return "1 month";
+  if (bp === "yearly") return "1 year";
+  return bp; // already a human label like "6 Months"
+}
+
+/** Rewrite a stored line-item description so its trailing duration matches the
+ *  real period (e.g. "… plan (1 month)" → "… plan (6 months)"). */
+function fixLineDescription(desc: string, label: string | null): string {
+  if (!label) return desc;
+  const dur = /\((?:\d+\s*(?:month|months|year|years)|monthly|yearly|quarterly|half[_\s-]?yearly)\)\s*$/i;
+  if (dur.test(desc)) return desc.replace(dur, `(${label})`);
+  return `${desc} (${label})`;
+}
+
 /** A clean, professional invoice document (full HTML) suitable for print/PDF. */
 export function renderInvoiceHtml(inv: InvoiceItem): string {
   const seller = inv.meta?.seller ?? {};
   const cust = inv.meta?.customer ?? {};
   const rate = inv.meta?.gst_rate ?? 0;
   const cur = inv.currency || "INR";
+  const durLabel = invoiceDurationLabel(inv);
   const rows = (inv.line_items ?? []).map((li) => `
     <tr>
-      <td style="padding:10px 8px;border-bottom:1px solid #eee">${esc(li.description)}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #eee">${esc(fixLineDescription(li.description, durLabel))}</td>
       <td style="padding:10px 8px;border-bottom:1px solid #eee;text-align:right">${esc(money(li.amount_minor, cur))}</td>
     </tr>`).join("");
 
@@ -62,7 +102,7 @@ export function renderInvoiceHtml(inv: InvoiceItem): string {
       </div>
       <div class="col" style="text-align:right">
         <h4>Subscription</h4>
-        <div style="font-weight:700">${esc(inv.meta?.plan_name || "")} ${inv.meta?.billing_period ? "(" + esc(inv.meta.billing_period) + ")" : ""}</div>
+        <div style="font-weight:700">${esc(inv.meta?.plan_name || "")} ${durLabel ? "(" + esc(durLabel) + ")" : ""}</div>
         <div class="muted">${inv.meta?.period_start ? esc(fmtDate(inv.meta.period_start)) + " → " + esc(fmtDate(inv.meta.period_end)) : ""}</div>
       </div>
     </div>
