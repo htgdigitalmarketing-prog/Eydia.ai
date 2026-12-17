@@ -117,7 +117,7 @@ TXT;
         }
 
         if ($verdict && $verdict['hot']) {
-            $this->markHot($contact, $verdict['reason'], $verdict['score']);
+            $this->markHot($contact, $conversation, $verdict['reason'], $verdict['score']);
         }
 
         return $verdict;
@@ -219,7 +219,7 @@ TXT;
      * An already-hot contact keeps its strongest score; a stronger new signal replaces
      * the reason too.
      */
-    private function markHot(Contact $contact, string $reason, int $score): void
+    private function markHot(Contact $contact, Conversation $conversation, string $reason, int $score): void
     {
         $others = array_values(array_filter(
             $contact->tagNames(),
@@ -229,6 +229,10 @@ TXT;
         $meta = is_array($contact->meta) ? $contact->meta : [];
         $prev = is_array($meta['hot'] ?? null) ? $meta['hot'] : [];
         $prevScore = (int) ($prev['score'] ?? 0);
+
+        // Push only the FIRST time a contact turns hot, so the owner isn't
+        // re-notified on every later hot message from the same person.
+        $newlyHot = $prev === [];
 
         $stronger = $score >= $prevScore;
 
@@ -245,6 +249,36 @@ TXT;
         ])->save();
 
         Log::info('hot-lead: contact tagged Hot', ['contact' => $contact->id, 'score' => $meta['hot']['score'], 'reason' => $reason]);
+
+        if ($newlyHot) {
+            $this->notifyHotLead($contact, $conversation, $reason, $meta['hot']['score']);
+        }
+    }
+
+    /**
+     * Push a "new hot lead" alert to the owner's mobile devices. Best-effort —
+     * a push failure never affects lead tagging.
+     */
+    private function notifyHotLead(Contact $contact, Conversation $conversation, string $reason, int $score): void
+    {
+        try {
+            $who = trim((string) ($contact->name ?: $contact->wa_id ?: 'A lead'));
+            $push = app(\App\Modules\Mobile\Services\PushNotificationService::class);
+            $push->notifyConversation(
+                $conversation,
+                '🔥 New hot lead',
+                $who . ' — ' . Str::limit(preg_replace('/^AI:\s*/', '', $reason), 90),
+                [
+                    'type' => 'hot_lead',
+                    'conversation_id' => (string) $conversation->uuid,
+                    'contact_uuid' => (string) $contact->uuid,
+                    'score' => (string) $score,
+                ],
+                'conversations.view',
+            );
+        } catch (\Throwable $e) {
+            Log::warning('hot-lead: push failed: ' . $e->getMessage());
+        }
     }
 
     /** Whole-word, case-insensitive, unicode-safe (works for Hindi too). */

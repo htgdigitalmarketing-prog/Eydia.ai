@@ -332,19 +332,65 @@ CRM endpoints exist if useful.
 
 ---
 
-## 12. (Optional, not built yet) Push notifications for mobile
+## 12. Push notifications (built & live) 🔔
 
-This is the **only** thing a mobile app typically needs that the backend does not
-have. To light up push on "new WhatsApp message / new lead / new review" we would
-add:
+Push is already implemented on the backend. The app only has to register its
+push token after login; the server sends the pushes on the right events.
 
-1. `POST /devices` — register an FCM/APNs device token for the logged‑in user.
-2. `DELETE /devices/{token}` — unregister on logout.
-3. Server‑side hooks that fire a push when an inbound WhatsApp message arrives,
-   a hot lead is detected, or a new Google review comes in.
+### Device registration (JWT‑authed)
+| Feature | Method & path | Body | Returns |
+|---|---|---|---|
+| Register / refresh token | `POST /devices` | `{ token, provider?, platform? }` | `{ device: { id } }` |
+| List my devices | `GET /devices` | — | `{ devices[] }` |
+| Unregister (on logout) | `DELETE /devices` | `{ token }` | ok |
 
-This needs an FCM server key (and an APNs key for iOS). Tell me if you want it and
-I'll add the endpoints + the push‑send hooks.
+- `provider`: `"fcm"` (native Android/iOS via Firebase) or `"expo"` (Expo push). Default `expo`.
+- `platform`: `"android"` \| `"ios"` \| `"web"`. Default `android`.
+- Call `POST /devices` right after login and whenever FCM/APNs hands you a new
+  token. Call `DELETE /devices` on logout. Max 10 devices per user (oldest dropped).
+- Dead/unregistered tokens are pruned automatically by the server.
+
+### App config (public — call on launch)
+`GET /app/config` — **public** (no token), returns the mobile client's
+forced‑update + maintenance switch (min supported version, update URL,
+maintenance flag). Call it on app launch before login. For plan/role gating use
+`GET /auth/me` (section 0).
+
+### Events that trigger a push (already wired)
+| Event | Push | `data.type` |
+|---|---|---|
+| New inbound WhatsApp message | "New WhatsApp message …" → users who can see the chat | `message` |
+| Customer asks to talk to a human (bot hand‑off) | "Lead wants to talk to a human" | `lead_handoff` |
+| **New hot lead detected** 🆕 | "🔥 New hot lead — {name}: {reason}" → owner/managers | `hot_lead` |
+| New Google review | review alert → owner/managers | *(review)* |
+
+Each push carries a `data` map (all string values) so the app can deep‑link, e.g.
+`{ "type": "hot_lead", "conversation_id": "<uuid>", "contact_uuid": "<uuid>", "score": "92" }`.
+Pushes for the same chat/event share a collapse key so 20 messages don't stack 20
+cards.
+
+### Server setup the owner must do once (for native FCM)
+Expo push needs **no** keys. For native Android/iOS via Firebase, add to the
+backend `.env` and run with a Firebase service‑account JSON:
+
+```env
+PUSH_FCM_ENABLED=true
+FCM_CREDENTIALS_PATH=/absolute/path/to/firebase-service-account.json
+# Optional: only notify the relevant users (owner/managers/assigned agent) instead of all devices
+PUSH_TARGETED_RECIPIENTS=true
+```
+
+- Get the service‑account JSON from Firebase console → Project settings → Service
+  accounts → *Generate new private key*. Put the file on the server (outside the
+  web root) and point `FCM_CREDENTIALS_PATH` at it. **Do not commit it.**
+- `FCM_SERVER_KEY` (legacy) is still read as a fallback if `PUSH_FCM_ENABLED` is
+  off, but Google has deprecated legacy FCM — prefer the HTTP v1 path above.
+- Reachability: the backend talks to `oauth2.googleapis.com` and
+  `fcm.googleapis.com`; make sure the server can reach both.
+- If none of these are set, push simply no‑ops — the app and all other features
+  keep working.
+
+> **Deploy note:** this needs `php artisan migrate` (the `device_tokens` table).
 
 ---
 
