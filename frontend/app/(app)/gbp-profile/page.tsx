@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { TaskOverlay } from "@/components/Preloader";
 import { api, ApiError, GbpProfile, GbpHours } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { getActiveLocationId } from "@/lib/activeLocation";
@@ -91,7 +92,7 @@ function Editor() {
 
   async function autoSetup() {
     const token = getToken(); if (!token) return;
-    if (!confirm("Let AI analyse your business and set up your whole profile (description, highlights, keywords, service area, hours)? It won't overwrite anything you've already filled in.")) return;
+    if (!confirm("Let AI regenerate your whole profile from your business? This will REPLACE your current description, highlights/services, keywords and service area with fresh, business-matched content. Your category and real opening hours are kept. Continue?")) return;
     setAiBusy(true); setError(null); setNotice(null);
     try {
       const res = await api.gbp.autoSetupProfile(token, activeLoc);
@@ -117,6 +118,8 @@ function Editor() {
 
   return (
     <div>
+      {aiBusy && <TaskOverlay label="AI is setting up your profile…" sub="Generating a fresh description, services, keywords & more from your business" />}
+      {saving && <TaskOverlay label="Saving & pushing to Google…" />}
       <PageHeader
         title="Business information"
         subtitle="Edit and manage your Google Business Profile — it keeps your listing, website and reports in sync."
@@ -145,7 +148,7 @@ function Editor() {
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Let AI set up your profile automatically</div>
           <div className="muted" style={{ fontSize: 12.5 }}>
-            AI reads your business, category, city &amp; reviews and fills the best description, highlights, keywords, service area and hours — without overwriting anything you&apos;ve already entered.
+            AI reads your business, category, city &amp; reviews and REGENERATES your description, highlights/services, keywords and service area — replacing the old content with fresh, business-matched content. Your category &amp; real opening hours are kept.
           </div>
         </div>
         <button className="btn-primary" disabled={aiBusy} onClick={autoSetup}>

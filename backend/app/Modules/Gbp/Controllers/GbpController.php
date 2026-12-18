@@ -813,8 +813,8 @@ class GbpController extends Controller
             'synced_to_google' => $syncedToGoogle,
             'credits' => $this->credits->balance($request->user()->tenant_id),
             'message' => $changed === []
-                ? 'Your profile already has these details filled in — nothing to overwrite.'
-                : ('AI set up your profile: ' . implode(', ', array_keys($changed)) . '.'
+                ? 'AI could not generate new details right now. Add your category and try again.'
+                : ('AI regenerated your profile (' . implode(', ', array_keys($changed)) . ') — old content replaced.'
                     . ($syncedToGoogle ? ' Pushed to Google.' : '')),
         ]);
     }

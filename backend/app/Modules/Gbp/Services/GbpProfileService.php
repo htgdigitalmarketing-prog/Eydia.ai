@@ -107,20 +107,25 @@ class GbpProfileService
         $meta = $l->meta ?? [];
         $data = [];
 
-        if (empty($meta['description']) && ! empty($plan['description'])) {
+        // Auto-setup is a full REGENERATION: the AI removes the old text and writes
+        // fresh, business-matched content, OVERWRITING whatever was there before
+        // (description, services/highlights, keywords, service area, attributes).
+        // Only hours are kept when already set (the AI can't know real opening
+        // hours, so we never wipe real hours with a default guess).
+        if (! empty($plan['description'])) {
             $data['description'] = (string) $plan['description'];
         }
 
-        // Fill the "More" attribute groups that are still empty: highlights go to
-        // "From the business", and the AI's per-group suggestions fill the rest.
+        // Highlights become "From the business"; the AI's per-group suggestions
+        // replace the matching groups. Groups the AI didn't mention are kept.
         $attrs = $this->attributes($meta['attributes'] ?? []);
         $attrsTouched = false;
-        if (empty($attrs['From the business']) && ! empty($plan['highlights'])) {
+        if (! empty($plan['highlights'])) {
             $attrs['From the business'] = array_values((array) $plan['highlights']);
             $attrsTouched = true;
         }
         foreach ((array) ($plan['attributes'] ?? []) as $group => $items) {
-            if (array_key_exists($group, $attrs) && empty($attrs[$group]) && ! empty($items)) {
+            if (array_key_exists($group, $attrs) && ! empty($items)) {
                 $attrs[$group] = array_values((array) $items);
                 $attrsTouched = true;
             }
@@ -129,16 +134,17 @@ class GbpProfileService
             $data['attributes'] = $attrs;
         }
 
-        if (empty($meta['labels']) && ! empty($plan['keywords'])) {
+        if (! empty($plan['keywords'])) {
             $data['labels'] = array_values((array) $plan['keywords']);
         }
 
-        if (empty($meta['service_area']) && ! empty($plan['service_area'])) {
+        if (! empty($plan['service_area'])) {
             $data['service_area'] = array_values((array) $plan['service_area']);
         }
 
         if (empty($meta['hours'])) {
-            // Seed the default Mon–Sat 10–18 grid so the listing shows hours.
+            // Seed the default Mon–Sat 10–18 grid so the listing shows hours — only
+            // when none are set, so real hours are never overwritten.
             $data['hours'] = $this->hours(null);
         }
 
