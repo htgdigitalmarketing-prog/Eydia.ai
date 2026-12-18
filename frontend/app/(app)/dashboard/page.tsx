@@ -226,6 +226,33 @@ export default function DashboardHub() {
                 </div>
               );
             })}
+
+            {/* "+ More Dashboards" card — only when scoped to one product.
+                Clicking it clears the scope and reveals every dashboard in the plan. */}
+            {productCtx && (
+              <button
+                type="button"
+                onClick={() => { clearProduct(); setProductCtx(null); }}
+                className="hub-card"
+                style={{
+                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                  gap: 10, minHeight: 240, cursor: "pointer", textAlign: "center",
+                  border: "2px dashed var(--accent, #5b6bf5)",
+                  background: "linear-gradient(160deg, rgba(91,107,245,0.06), rgba(16,185,129,0.06))",
+                }}
+              >
+                <span style={{
+                  width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center",
+                  fontSize: 28, fontWeight: 800, color: "#fff",
+                  background: "linear-gradient(135deg, #10b981, #059669)",
+                }}>+</span>
+                <span style={{ fontSize: 17, fontWeight: 800 }}>More Dashboards</span>
+                <span className="muted" style={{ fontSize: 13, maxWidth: 220 }}>
+                  See all your dashboards, including {productCtx === "gbp" ? "WhatsApp" : "Google Reviews"} &amp; Leads
+                </span>
+                <span style={{ color: "var(--accent, #5b6bf5)", fontWeight: 700, fontSize: 13.5 }}>Show all dashboards →</span>
+              </button>
+            )}
           </div>
 
           {visibleCards.length === 0 && (
