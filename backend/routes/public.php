@@ -14,6 +14,10 @@ Route::get('/media/{path}', [MediaController::class, 'show'])
 // Public, unauthenticated business microsites: eydia.in/site/{slug}
 Route::get('/site/{slug}', [PublicSiteController::class, 'show'])
     ->where('slug', '[a-z0-9\-]+');
+// "Get a Free Audit" lead form on the microsite — emails the business owner.
+Route::post('/site/{slug}/lead', [PublicSiteController::class, 'lead'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->middleware('throttle:10,1');
 
 // Public AI review-assist page reached by scanning a business QR code:
 // eydia.in/review/{slug}

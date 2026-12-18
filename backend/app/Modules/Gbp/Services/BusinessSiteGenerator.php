@@ -6,6 +6,7 @@ use App\Models\BusinessSite;
 use App\Models\GbpLocation;
 use App\Models\GbpPhoto;
 use App\Models\GbpReview;
+use App\Models\User;
 use App\Modules\Chatbot\Services\AiReplyService;
 use Illuminate\Support\Str;
 
@@ -54,6 +55,7 @@ class BusinessSiteGenerator
                 'is_verified' => false,
                 'is_lead' => true,
                 'maps_url' => 'https://www.google.com/maps/search/?api=1&query=' . urlencode($name),
+                'lead_email' => $this->ownerEmail($tenantId),
                 'reviews' => [],
                 'photos' => [],
                 'report' => ['score' => 0, 'grade' => '', 'sub_scores' => [], 'actions' => []],
@@ -192,6 +194,7 @@ class BusinessSiteGenerator
             'is_verified' => (bool) $loc->is_verified,
             'maps_url' => "https://www.google.com/maps/search/?api=1&query={$query}",
             'map_embed' => "https://www.google.com/maps?q={$query}&output=embed",
+            'lead_email' => $this->ownerEmail((int) $loc->tenant_id),
             'hours' => $hours,
             'whatsapp' => $whatsapp,
             'tagline' => $copy['tagline'] ?? '',
@@ -338,6 +341,22 @@ class BusinessSiteGenerator
         }
 
         return $base;
+    }
+
+    /**
+     * The business owner's email (the tenant's first/owner user) — where
+     * "Get a Free Audit" lead-form enquiries from the public site are sent.
+     */
+    private function ownerEmail(int $tenantId): string
+    {
+        if ($tenantId <= 0) {
+            return '';
+        }
+
+        return (string) (User::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->orderBy('id')
+            ->value('email') ?? '');
     }
 
     private function uniqueSlug(string $name): string
