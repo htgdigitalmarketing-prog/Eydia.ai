@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast, toastError, confirmDialog } from "@/lib/ui";
 import { PageHeader } from "@/components/PageHeader";
+import { TaskOverlay } from "@/components/Preloader";
 import {
   api, ApiError, GbpConnection, GbpOverview, GbpReviewItem,
   GbpPostItem, GbpPhotoItem, GbpInsights, GbpHealth, GbpLocationItem, GbpOptimizeResult, BusinessSiteInfo,
@@ -58,9 +59,15 @@ function GbpDashboard() {
   // The single ACTIVE Google profile the whole dashboard (and every GBP module)
   // is focused on. Shared across pages + persisted via the activeLocation util.
   const [activeLoc, setActiveLoc] = useState<string | null>(() => getActiveLocationId());
+  // True while switching the active profile → shows the full-screen loader until
+  // the new profile's dashboard data has loaded.
+  const [switching, setSwitching] = useState(false);
 
   const selectActive = useCallback((id: string) => {
-    setActiveLoc(id);
+    setActiveLoc((prev) => {
+      if (prev !== id) setSwitching(true); // only show the loader on a real change
+      return id;
+    });
     // Name is filled in once the scoped overview returns (loadOverview below).
     setActiveLocation({ id, name: "" });
   }, []);
@@ -79,7 +86,8 @@ function GbpDashboard() {
           setActiveLocation({ id: resolved.id, name: resolved.name ?? "" });
         }
       })
-      .catch((e) => setError((e as ApiError).message));
+      .catch((e) => setError((e as ApiError).message))
+      .finally(() => setSwitching(false));
   }, [activeLoc]);
   useEffect(() => { loadOverview(); }, [loadOverview]);
 
@@ -127,6 +135,12 @@ function GbpDashboard() {
 
   return (
     <div>
+      {(switching || (busy && syncStatus === "syncing")) && (
+        <TaskOverlay
+          label={switching ? "Switching profile…" : "Syncing your Google profile…"}
+          sub={switching ? "Loading this profile's dashboard" : "Pulling your locations & reviews from Google"}
+        />
+      )}
       <PageHeader title="Google Reviews / GBP" subtitle="Reviews, posts, photos, insights and a health score for your active Google Business Profile."
         action={overview ? <AccountsLocations overview={overview} onSelectActive={selectActive} onReload={loadOverview} onSync={sync} busy={busy} syncStatus={syncStatus} googleConnected={googleConnected} /> : undefined} />
 
@@ -1360,6 +1374,7 @@ function PostsPhotosTab({ locations, activeLoc }: { locations: GbpLocationItem[]
 
   return (
     <div>
+      {planning && <TaskOverlay label="Creating your content plan…" sub="AI is writing posts and designing a unique image for each one" />}
       {/* header actions */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
         <div>

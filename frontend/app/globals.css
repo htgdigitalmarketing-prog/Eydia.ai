@@ -689,6 +689,27 @@ a:hover { text-decoration: underline; }
 }
 .preloader-text { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: .2px; }
 
+/* Full-screen task overlay (long actions: Switch Profile, AI content plan, Sync, image generation) */
+.task-overlay {
+  position: fixed; inset: 0; z-index: 4000;
+  display: grid; place-items: center;
+  background: rgba(17, 24, 39, 0.45);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  animation: taskOverlayIn .15s ease-out;
+  padding: 24px;
+}
+.task-overlay-card {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  background: var(--card, #fff); color: var(--text, #111827);
+  border: 1px solid var(--border, #e5e7eb); border-radius: 18px;
+  padding: 28px 34px; min-width: 220px; max-width: 90vw; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.30);
+}
+.task-overlay-gif { width: 96px; height: 96px; object-fit: contain; }
+.task-overlay-label { font-size: 15.5px; font-weight: 800; letter-spacing: .2px; }
+.task-overlay-sub { font-size: 12.5px; color: var(--muted, #6b7280); max-width: 280px; }
+@keyframes taskOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+
 /* Inbox */
 .inbox-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .inbox-layout { display: flex; flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--card); }

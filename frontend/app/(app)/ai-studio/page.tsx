@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, AiMediaItem } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
+import { TaskOverlay } from "@/components/Preloader";
 import { getActiveLocationId } from "@/lib/activeLocation";
 import { ActiveLocationBanner } from "@/components/ActiveLocationBanner";
 import { POST_THEMES } from "@/lib/postThemes";
@@ -207,6 +208,8 @@ function ImagesTab() {
 
   return (
     <div>
+      {busy && <TaskOverlay label="Generating your image…" sub="Designing a unique, colourful visual — this can take a few seconds" />}
+      {suggesting && <TaskOverlay label="Thinking up an idea…" sub="AI is crafting a caption & image concept for your business" />}
       {error && <div className="error">{error}</div>}
       {notice && <div className="panel" style={{ background: "#e7f7ef", color: "#0a7d47", marginBottom: 16 }}>{notice}</div>}
 

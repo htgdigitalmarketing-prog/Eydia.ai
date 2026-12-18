@@ -323,7 +323,7 @@ class GbpAiService
      *
      * @param  array<string,mixed>  $brand  logo_url/logo_path, primary_color, secondary_color, tagline, phone, email, website
      */
-    public function generateBrandedPostImage(GbpLocation $location, string $headline, array $brand = []): ?string
+    public function generateBrandedPostImage(GbpLocation $location, string $headline, array $brand = [], int $variation = -1): ?string
     {
         $this->imageError = null;
 
@@ -333,8 +333,10 @@ class GbpAiService
         //    logos and garble phone/website). Then we STAMP the EXACT uploaded
         //    logo on top and a contact bar with the real phone/website, so the
         //    design looks agency-made while the branding stays pixel-perfect.
+        //    $variation rotates the art direction + palette so a batch of posts
+        //    each look DISTINCT (not the same cartoon character / same colour).
         if ($this->ai->hasImageKey()) {
-            $designBytes = $this->aiDesignBytes($location, $headline, $brand);
+            $designBytes = $this->aiDesignBytes($location, $headline, $brand, $variation);
             if ($designBytes !== null) {
                 $stamped = $this->stampBrand($location, $brand, $designBytes);
                 if ($stamped !== null) {
@@ -347,7 +349,7 @@ class GbpAiService
         //    text-free background from whatever engine is available (incl. the
         //    free one) and lay the exact logo, headline and contact over a white
         //    info panel — correct branding guaranteed, no garbled AI text.
-        $bgBytes = $this->aiSceneBytes($location, $headline, $brand);
+        $bgBytes = $this->aiSceneBytes($location, $headline, $brand, $variation);
         $composed = $this->composeBrandedImage($location, $headline, $brand, $bgBytes);
         if ($composed !== null) {
             return $this->storeDataUri($composed);
@@ -364,18 +366,81 @@ class GbpAiService
      * afterwards with the exact brand assets. Returns null when no image engine
      * produced a design.
      */
-    private function aiDesignBytes(GbpLocation $location, string $headline, array $brand = []): ?string
+    /**
+     * Distinct art directions so a batch of posts doesn't all look the same
+     * (no repeated cartoon mascot, no identical "people + laptop + charts").
+     *
+     * @var array<int,string>
+     */
+    private const POST_ART_STYLES = [
+        'a photorealistic lifestyle photograph relevant to the business (a real scene, natural lighting) — no illustration, no cartoon, no mascot',
+        'a bold TYPOGRAPHIC poster where large expressive type is the hero on a vibrant solid or gradient background, with only minimal supporting graphics',
+        'a clean modern FLAT-DESIGN illustration of the actual product, service or setting (NOT generic office people with a laptop), using simple shapes and icons',
+        'a striking photorealistic CLOSE-UP of the key product / dish / service with shallow depth of field and rich colour',
+        'an ABSTRACT geometric composition of shapes, gradients and patterns — no people, no characters',
+        'a stylish DUOTONE / gradient treatment with one clear focal subject and generous negative space',
+        'an EDITORIAL magazine-style layout mixing a real photo with a few tasteful accent shapes',
+        'a premium MINIMAL design with lots of white space and a single elegant focal element',
+        'a vibrant 3D-render style of a relevant object or scene with soft studio lighting (no text, no logos)',
+        'a warm, candid real-world photo that tells the business\'s story, documentary advertising feel',
+    ];
+
+    /** @var array<int,string> */
+    private const POST_PALETTES = [
+        'a fresh vibrant palette of teal, coral and warm yellow',
+        'a bold palette of deep purple, magenta and electric blue',
+        'a warm sunset palette of orange, pink and gold',
+        'a cool professional palette of blue, mint and slate',
+        'an energetic palette of green, lime and charcoal',
+        'a luxurious palette of navy, gold and cream',
+        'a playful palette of red, orange and sky blue',
+        'a soft pastel palette with one bright accent colour',
+    ];
+
+    /**
+     * Build the per-image "make this one different" art-direction brief. A
+     * negative $variation picks a random style; a batch passes the post index so
+     * each post rotates to a different style + palette.
+     *
+     * @param  array<int,string>  $colors  brand colours (used only as occasional accents)
+     */
+    private function artBrief(int $variation, array $colors): string
+    {
+        if ($variation < 0) {
+            $variation = random_int(0, 99999);
+        }
+
+        $style = self::POST_ART_STYLES[$variation % count(self::POST_ART_STYLES)];
+        $palette = self::POST_PALETTES[$variation % count(self::POST_PALETTES)];
+
+        // Use the brand colours only occasionally (as accents), so posts aren't
+        // all dominated by the same brand colour.
+        $paletteLine = ($colors !== [] && $variation % 3 === 0)
+            ? 'Use the brand colours ' . implode(' and ', $colors) . ' as accents within ' . $palette . '. '
+            : 'Use ' . $palette . '. ';
+
+        return "Art direction: {$style}. {$paletteLine}"
+            . 'Make this design visually DISTINCT and unique — do NOT reuse the same character, mascot, people, layout or colour scheme as any other post, and avoid generic "people with a laptop and growth charts" clip-art. '
+            . 'Variation seed ' . ($variation % 100000) . '. ';
+    }
+
+    /** Public style hint for callers that build their own plain prompt. */
+    public function imageStyleHint(int $variation): string
+    {
+        return $this->artBrief($variation, []);
+    }
+
+    private function aiDesignBytes(GbpLocation $location, string $headline, array $brand = [], int $variation = -1): ?string
     {
         $cat = $location->category ?: 'business';
         $city = $this->cityOf($location);
         $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
 
-        $prompt = "Create a premium, professional SQUARE 1080x1080 social-media marketing post in the polished style of a top digital-marketing agency, for a {$cat}"
+        $prompt = "Create a premium, professional SQUARE 1080x1080 social-media marketing post in the polished style of a top creative agency, for a {$cat}"
             . ($city ? " in {$city}" : '') . '. '
             . "Bold, modern HEADLINE near the top, crisp and perfectly spelled: \"{$headline}\". "
-            . 'Below the headline: an engaging flat/3D vector ILLUSTRATION that matches the message (confident people, a laptop or dashboard, growth charts, upward arrows, social / marketing icons) together with a short list of 3-4 key benefits, each with its own small icon. '
-            . ($colors !== [] ? ('Use the brand colours ' . implode(' and ', $colors) . ' as the main palette, balanced with clean white space. ') : 'Modern, professional colour palette with clean white space. ')
-            . 'Crisp high-quality vector infographic aesthetic, strong visual hierarchy, rich detail in the MIDDLE, balanced and uncluttered. '
+            . $this->artBrief($variation, $colors)
+            . 'Rich, high-quality finish with strong visual hierarchy, balanced and uncluttered, with plenty of clean space. '
             . 'IMPORTANT: reserve a clean, light, empty area in the TOP-RIGHT corner for a logo, and keep the very BOTTOM strip (about 10% height) completely empty for a contact bar. '
             . 'Do NOT draw any logo, brand name, company name, phone number, website, email, address or watermark anywhere — leave all of those out entirely.';
 
@@ -503,7 +568,7 @@ class GbpAiService
      * are composited on top afterwards. The lower half is kept calm and simple
      * because the branded info panel sits there.
      */
-    private function aiSceneBytes(GbpLocation $location, string $headline, array $brand = []): ?string
+    private function aiSceneBytes(GbpLocation $location, string $headline, array $brand = [], int $variation = -1): ?string
     {
         $name = $location->name ?: 'a local business';
         $cat = $location->category ? ', ' . $location->category . ',' : '';
@@ -513,9 +578,8 @@ class GbpAiService
         $prompt = "A premium, professional marketing background image for {$name}{$cat}"
             . ($city ? " in {$city}" : '') . '. '
             . 'Theme / subject: ' . trim($headline) . '. '
-            . 'Editorial advertising quality — a photorealistic scene or a clean modern graphic composition with soft shapes, depth and gentle lighting. '
-            . 'Strong focal point in the UPPER HALF; keep the BOTTOM HALF calm, simple and low-detail so a text panel can sit over it. '
-            . ($colors !== [] ? ('Palette inspired by the brand colours ' . implode(' and ', $colors) . '. ') : 'Vibrant, on-brand, professional colours. ')
+            . $this->artBrief($variation, $colors)
+            . 'Editorial advertising quality. Strong focal point in the UPPER HALF; keep the BOTTOM HALF calm, simple and low-detail so a text panel can sit over it. '
             . 'ABSOLUTELY NO text, NO words, NO letters, NO numbers, NO logos, NO brand marks, NO watermark anywhere in the image.';
 
         // No reference image → generateImage() uses a paid model (best quality)

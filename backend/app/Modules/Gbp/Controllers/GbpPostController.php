@@ -162,12 +162,17 @@ class GbpPostController extends Controller
             $imageUrl = null;
             if ($wantImages && $tenantId && $this->credits->canAfford($tenantId, 'ai_media_generate')) {
                 $headline = $idea['title'] ?: \Illuminate\Support\Str::limit(trim(explode("\n", (string) $idea['summary'])[0]), 70, '');
+                // Pass the post index as the art-direction variation so each post
+                // in the batch looks distinct (different style + palette), not the
+                // same cartoon character / same colour every time.
                 $imageUrl = $brand !== []
-                    ? $ai->generateBrandedPostImage($location, $headline, $brand)
+                    ? $ai->generateBrandedPostImage($location, $headline, $brand, $i)
                     : $ai->generatePostImage(
-                        "Professional, photorealistic marketing image for a Google Business Profile post. "
+                        "Professional marketing image for a Google Business Profile post. "
                         . "Business: {$location->name}" . ($location->category ? " ({$location->category})" : '') . '. '
-                        . 'Theme: ' . ($idea['title'] ?: $idea['summary']) . '. Clean, modern, bright, no text overlay.'
+                        . 'Theme: ' . ($idea['title'] ?: $idea['summary']) . '. '
+                        . $ai->imageStyleHint($i)
+                        . 'No text overlay.'
                     );
                 if ($imageUrl) {
                     $this->credits->deduct($tenantId, $request->user()->id, 'ai_media_generate', 'AI post image');
