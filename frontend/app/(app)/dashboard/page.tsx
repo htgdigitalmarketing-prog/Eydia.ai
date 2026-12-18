@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/user-context";
 import { hasFeature } from "@/components/PlanGate";
 import { api, Company } from "@/lib/api";
@@ -64,6 +65,7 @@ function statTile(grad: string, icon: string, val: string, lab: string) {
 
 export default function DashboardHub() {
   const user = useUser();
+  const router = useRouter();
   const roleName = user.roles?.[0] ? (ROLE_LABELS[user.roles[0]] ?? user.roles[0]) : null;
   const isAdmin = !!user.is_super_admin;
 
@@ -227,32 +229,46 @@ export default function DashboardHub() {
               );
             })}
 
-            {/* "+ More Dashboards" card — only when scoped to one product.
-                Clicking it clears the scope and reveals every dashboard in the plan. */}
-            {productCtx && (
-              <button
-                type="button"
-                onClick={() => { clearProduct(); setProductCtx(null); }}
-                className="hub-card"
-                style={{
-                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                  gap: 10, minHeight: 240, cursor: "pointer", textAlign: "center",
-                  border: "2px dashed var(--accent, #5b6bf5)",
-                  background: "linear-gradient(160deg, rgba(91,107,245,0.06), rgba(16,185,129,0.06))",
-                }}
-              >
-                <span style={{
-                  width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center",
-                  fontSize: 28, fontWeight: 800, color: "#fff",
-                  background: "linear-gradient(135deg, #10b981, #059669)",
-                }}>+</span>
-                <span style={{ fontSize: 17, fontWeight: 800 }}>More Dashboards</span>
-                <span className="muted" style={{ fontSize: 13, maxWidth: 220 }}>
-                  See all your dashboards, including {productCtx === "gbp" ? "WhatsApp" : "Google Reviews"} &amp; Leads
-                </span>
-                <span style={{ color: "var(--accent, #5b6bf5)", fontWeight: 700, fontSize: 13.5 }}>Show all dashboards →</span>
-              </button>
-            )}
+            {/* "+ More Dashboards" card — shown whenever not every dashboard is
+                visible, so it always sits beside the current card (like the
+                Billing page's "+ More Plans"). If the plan owns more dashboards
+                than are currently shown (scoped view), clicking reveals them;
+                otherwise it takes the user to Billing to add more. */}
+            {visibleCards.length > 0 && visibleCards.length < CARDS.length && (() => {
+              const ownedCount = CARDS.filter((c) => hasFeature(user, c.key)).length;
+              const canExpand = productCtx != null && ownedCount > visibleCards.length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (canExpand) { clearProduct(); setProductCtx(null); }
+                    else { router.push("/billing"); }
+                  }}
+                  className="hub-card"
+                  style={{
+                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                    gap: 10, minHeight: 240, cursor: "pointer", textAlign: "center",
+                    border: "2px dashed var(--accent, #5b6bf5)",
+                    background: "linear-gradient(160deg, rgba(91,107,245,0.06), rgba(16,185,129,0.06))",
+                  }}
+                >
+                  <span style={{
+                    width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center",
+                    fontSize: 28, fontWeight: 800, color: "#fff",
+                    background: "linear-gradient(135deg, #10b981, #059669)",
+                  }}>+</span>
+                  <span style={{ fontSize: 17, fontWeight: 800 }}>More Dashboards</span>
+                  <span className="muted" style={{ fontSize: 13, maxWidth: 220 }}>
+                    {canExpand
+                      ? "See all your dashboards included in your plan"
+                      : "Add WhatsApp Marketing & Lead Management dashboards to your plan"}
+                  </span>
+                  <span style={{ color: "var(--accent, #5b6bf5)", fontWeight: 700, fontSize: 13.5 }}>
+                    {canExpand ? "Show all dashboards →" : "View plans →"}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
 
           {visibleCards.length === 0 && (
