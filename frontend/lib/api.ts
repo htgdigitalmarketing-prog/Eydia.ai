@@ -524,8 +524,8 @@ export const api = {
 
   apiKeys: {
     list: (token: string) => request<{ keys: ApiKeyItem[] }>("/api-keys", { token }),
-    create: (token: string, name: string) =>
-      request<{ id: number; name: string; key: string; created_at: string | null }>("/api-keys", { method: "POST", body: { name }, token }),
+    create: (token: string, name: string, companyId: string) =>
+      request<{ id: number; name: string; company: string; key: string; created_at: string | null }>("/api-keys", { method: "POST", body: { name, company_id: companyId }, token }),
     revoke: (token: string, id: number) =>
       request<{ message: string }>(`/api-keys/${id}`, { method: "DELETE", token }),
   },
@@ -2317,6 +2317,9 @@ export type WalletTxn = {
 export type ApiKeyItem = {
   id: number;
   name: string;
+  company?: string;
+  company_id?: string;
+  owner_email?: string | null;
   last_used_at: string | null;
   created_at: string | null;
   masked: string;

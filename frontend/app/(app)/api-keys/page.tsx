@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, ApiKeyItem } from "@/lib/api";
+import { api, ApiError, ApiKeyItem, Company } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useUser } from "@/lib/user-context";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,8 +18,11 @@ export default function ApiKeysPage() {
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [companyId, setCompanyId] = useState("");
   const [creating, setCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [newKeyCompany, setNewKeyCompany] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
@@ -27,8 +30,12 @@ export default function ApiKeysPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const res = await api.apiKeys.list(token);
+      const [res, comp] = await Promise.all([
+        api.apiKeys.list(token),
+        api.admin.companies(token).catch(() => ({ companies: [] as Company[], plans: [] })),
+      ]);
       setKeys(res.keys);
+      setCompanies(comp.companies ?? []);
     } catch (err) {
       toastError(err as ApiError);
     } finally {
@@ -41,12 +48,14 @@ export default function ApiKeysPage() {
   async function createKey(e: React.FormEvent) {
     e.preventDefault();
     const token = getToken();
-    if (!token || !name.trim()) return;
+    if (!token || !name.trim() || !companyId) return;
     setCreating(true);
     try {
-      const res = await api.apiKeys.create(token, name.trim());
+      const res = await api.apiKeys.create(token, name.trim(), companyId);
       setNewKey(res.key);
+      setNewKeyCompany(res.company ?? null);
       setName("");
+      setCompanyId("");
       await load();
     } catch (err) {
       toastError(err as ApiError);
@@ -95,50 +104,63 @@ export default function ApiKeysPage() {
 
   return (
     <div>
-      <PageHeader title="API keys & CRM integration" subtitle="Connect Eydia to your own CRM or software using a secure API key." />
+      <PageHeader title="API keys & CRM integration" subtitle="Generate a separate API key for each customer. A key only ever exposes that customer's own data — safe to give them for their CRM." />
 
       {/* New key just created — shown once. */}
       {newKey && (
         <div className="panel" style={{ border: "1px solid #b6e6cd", background: "#f1fbf6", marginBottom: 16 }}>
-          <h3 style={{ marginTop: 0 }}>✅ Your new API key</h3>
+          <h3 style={{ marginTop: 0 }}>✅ New API key{newKeyCompany ? ` for ${newKeyCompany}` : ""}</h3>
           <p className="muted" style={{ marginTop: 0 }}>
-            Copy it now — for your security it is shown <strong>only once</strong> and cannot be viewed again. If you lose it, revoke it and create a new one.
+            Copy it now and give it to the customer — for security it is shown <strong>only once</strong> and cannot be viewed again. If lost, revoke it and create a new one.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <code style={{ flex: 1, minWidth: 260, padding: "10px 12px", background: "#0b1324", color: "#d7ffe9", borderRadius: 8, fontSize: 13, wordBreak: "break-all" }}>{newKey}</code>
             <button className="btn" style={{ width: "auto", padding: "10px 18px" }} onClick={copyKey}>{copied ? "Copied ✓" : "Copy"}</button>
-            <button className="btn-mini" onClick={() => setNewKey(null)}>Done</button>
+            <button className="btn-mini" onClick={() => { setNewKey(null); setNewKeyCompany(null); }}>Done</button>
           </div>
         </div>
       )}
 
       {/* Create a new key */}
       <div className="panel" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Create an API key</h3>
+        <h3 style={{ marginTop: 0 }}>Create an API key for a customer</h3>
         <form onSubmit={createKey} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div className="field" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
-            <label>Key name (so you can recognise it)</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My CRM, Zapier, Website" maxLength={60} required />
+            <label>Customer (the key will only show this customer&apos;s data)</label>
+            <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} required>
+              <option value="">Select a customer…</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}{c.owner_email ? ` (${c.owner_email})` : ""}</option>
+              ))}
+            </select>
           </div>
-          <button className="btn" style={{ width: "auto", padding: "11px 22px" }} disabled={creating || !name.trim()}>
+          <div className="field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
+            <label>Key name (so you can recognise it)</label>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Their CRM, Zapier" maxLength={60} required />
+          </div>
+          <button className="btn" style={{ width: "auto", padding: "11px 22px" }} disabled={creating || !name.trim() || !companyId}>
             {creating ? "Creating…" : "➕ Generate key"}
           </button>
         </form>
+        {companies.length === 0 && !loading && (
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0, marginTop: 10 }}>No customers found. Create a company first under Companies.</p>
+        )}
       </div>
 
       {/* Existing keys */}
       <div className="panel" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Your API keys</h3>
+        <h3 style={{ marginTop: 0 }}>Customer API keys</h3>
         {loading ? (
           <p className="muted">Loading…</p>
         ) : keys.length === 0 ? (
-          <p className="muted">No API keys yet. Generate one above to connect your CRM.</p>
+          <p className="muted">No API keys yet. Pick a customer above and generate one.</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: "var(--muted)" }}>
-                  <th style={{ padding: "8px 6px" }}>Name</th>
+                  <th style={{ padding: "8px 6px" }}>Customer</th>
+                  <th style={{ padding: "8px 6px" }}>Key name</th>
                   <th style={{ padding: "8px 6px" }}>Created</th>
                   <th style={{ padding: "8px 6px" }}>Last used</th>
                   <th style={{ padding: "8px 6px" }}></th>
@@ -147,7 +169,8 @@ export default function ApiKeysPage() {
               <tbody>
                 {keys.map((k) => (
                   <tr key={k.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: "10px 6px", fontWeight: 600 }}>{k.name}</td>
+                    <td style={{ padding: "10px 6px", fontWeight: 600 }}>{k.company ?? "—"}</td>
+                    <td style={{ padding: "10px 6px" }}>{k.name}</td>
                     <td style={{ padding: "10px 6px" }}>{fmt(k.created_at)}</td>
                     <td style={{ padding: "10px 6px" }}>{k.last_used_at ? fmt(k.last_used_at) : "Never"}</td>
                     <td style={{ padding: "10px 6px", textAlign: "right" }}>
