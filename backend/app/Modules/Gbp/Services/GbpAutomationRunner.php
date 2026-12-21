@@ -137,16 +137,26 @@ class GbpAutomationRunner
 
         $created = 0;
         $images = 0;
-        $wantImages = $a->auto_photos;
+        // Auto-scheduled posts always get a branded image (same as the AI content
+        // plan), so the queue is never text-only. Brand falls back from this
+        // location's automation to the tenant's default brand kit.
         $brand = (array) ($a->meta['brand'] ?? []);
+        if ($brand === []) {
+            $brand = (array) (\App\Models\GbpAutomation::forTenant($a->tenant_id)->meta['brand'] ?? []);
+        }
+        $i = 0;
         foreach ($ideas as $idea) {
             $imageUrl = null;
-            if ($wantImages && $this->credits->canAfford($a->tenant_id, 'ai_media_generate')) {
+            if ($this->credits->canAfford($a->tenant_id, 'ai_media_generate')) {
                 $headline = $idea['title'] ?: \Illuminate\Support\Str::limit(trim(explode("\n", (string) $idea['summary'])[0]), 70, '');
+                // Pass the post index as the art-direction variation so each
+                // scheduled post gets a visually distinct image.
                 $imageUrl = $brand !== []
-                    ? $this->ai->generateBrandedPostImage($location, $headline, $brand)
+                    ? $this->ai->generateBrandedPostImage($location, $headline, $brand, $i)
                     : $this->ai->generatePostImage(
-                        "Professional marketing image for {$location->name}. Theme: " . ($idea['title'] ?: $idea['summary']) . '. Clean, modern, no text overlay.'
+                        "Professional marketing image for {$location->name}. Theme: "
+                        . ($idea['title'] ?: $idea['summary']) . '. Clean, modern, no text overlay. '
+                        . $this->ai->imageStyleHint($i)
                     );
                 if ($imageUrl) {
                     $this->credits->deduct($a->tenant_id, null, 'ai_media_generate', 'Auto post image');
@@ -165,6 +175,7 @@ class GbpAutomationRunner
                 'meta' => $idea['title'] !== '' ? ['title' => $idea['title']] : null,
             ]);
             $created++;
+            $i++;
             $next = $next->copy()->addDays($a->post_frequency_days)->setTime(10, 0);
         }
 
