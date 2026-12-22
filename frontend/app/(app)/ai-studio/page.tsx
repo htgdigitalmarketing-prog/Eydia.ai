@@ -67,6 +67,27 @@ function ImagesTab() {
   const [postMode, setPostMode] = useState<"post" | "photo">("post");
   const [scheduleAt, setScheduleAt] = useState("");
 
+  // Which actions have already been done per image (so we hide the button once an
+  // image has been posted / added as a photo / scheduled). Persisted per viewer.
+  const DONE_KEY = "eydia_aistudio_done";
+  const [done, setDone] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DONE_KEY);
+      if (raw) setDone(JSON.parse(raw));
+    } catch { /* storage blocked — buttons just won't be remembered */ }
+  }, []);
+  function markDone(id: string, action: "post" | "photo" | "schedule") {
+    setDone((prev) => {
+      const cur = new Set(prev[id] ?? []);
+      cur.add(action);
+      const next = { ...prev, [id]: Array.from(cur) };
+      try { localStorage.setItem(DONE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }
+  const hasDone = (id: string, action: string) => (done[id] ?? []).includes(action);
+
   const activeLoc = getActiveLocationId() ?? undefined;
 
   // Format a Date for a <input type="datetime-local"> value (local time).
@@ -107,17 +128,21 @@ function ImagesTab() {
         const { photo } = await api.gbp.createPhoto(token, { location: activeLoc, image_url: m.image_data, caption: text || null, schedule_at: scheduled });
         if (scheduled) {
           setNotice(`🗓️ Photo scheduled for ${new Date(scheduled).toLocaleString()}.`);
+          markDone(m.id, "schedule");
         } else {
           try { await api.gbp.publishPhoto(token, photo.id); setNotice("✅ Photo added to your Google Business Profile!"); }
           catch { setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”."); }
+          markDone(m.id, "photo");
         }
       } else {
         const { post } = await api.gbp.createPost(token, { location: activeLoc, summary: text, type: "STANDARD", image_url: m.image_data, schedule_at: scheduled });
         if (scheduled) {
           setNotice(`🗓️ Post scheduled for ${new Date(scheduled).toLocaleString()}.`);
+          markDone(m.id, "schedule");
         } else {
           try { await api.gbp.publishPost(token, post.id); setNotice("✅ Posted to your Google Business Profile!"); }
           catch { setNotice("Saved to Google Reviews / GBP → Posts & Photos. Open it there and click “Publish now”."); }
+          markDone(m.id, "post");
         }
       }
       setPostModal(null);
@@ -294,18 +319,30 @@ function ImagesTab() {
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {m.image_data && m.source !== "fallback" && (
                     <>
-                      <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}
-                        disabled={postingId === m.id} title="Publish this image as a Google post" onClick={() => openComposer(m, "post")}>
-                        📢 Publish to Post
-                      </button>
-                      <button className="btn-mini" style={{ color: "#fff", background: "#0ea371", border: "none" }}
-                        disabled={postingId === m.id} title="Add this image to your Google photo gallery" onClick={() => openComposer(m, "photo")}>
-                        🖼️ Publish to Photo
-                      </button>
-                      <button className="btn-mini" style={{ color: "#fff", background: "#7c3aed", border: "none" }}
-                        disabled={postingId === m.id} title="Schedule this image to publish later" onClick={() => openComposer(m, "post", true)}>
-                        🗓️ Schedule
-                      </button>
+                      {hasDone(m.id, "post") ? (
+                        <span className="btn-mini" style={{ color: "#0ea371", border: "1px solid #b6e6cd", background: "#f1fbf6", cursor: "default" }}>✓ Posted</span>
+                      ) : (
+                        <button className="btn-mini" style={{ color: "#fff", background: "var(--accent)", border: "none" }}
+                          disabled={postingId === m.id} title="Publish this image as a Google post" onClick={() => openComposer(m, "post")}>
+                          📢 Publish to Post
+                        </button>
+                      )}
+                      {hasDone(m.id, "photo") ? (
+                        <span className="btn-mini" style={{ color: "#0ea371", border: "1px solid #b6e6cd", background: "#f1fbf6", cursor: "default" }}>✓ Added to Photos</span>
+                      ) : (
+                        <button className="btn-mini" style={{ color: "#fff", background: "#0ea371", border: "none" }}
+                          disabled={postingId === m.id} title="Add this image to your Google photo gallery" onClick={() => openComposer(m, "photo")}>
+                          🖼️ Publish to Photo
+                        </button>
+                      )}
+                      {hasDone(m.id, "schedule") ? (
+                        <span className="btn-mini" style={{ color: "#7c3aed", border: "1px solid #ddd0f7", background: "#f6f2ff", cursor: "default" }}>✓ Scheduled</span>
+                      ) : (
+                        <button className="btn-mini" style={{ color: "#fff", background: "#7c3aed", border: "none" }}
+                          disabled={postingId === m.id} title="Schedule this image to publish later" onClick={() => openComposer(m, "post", true)}>
+                          🗓️ Schedule
+                        </button>
+                      )}
                     </>
                   )}
                   <a className="btn-mini" href={m.image_data ?? "#"} download={`ai-image-${m.id}.png`}>Download</a>

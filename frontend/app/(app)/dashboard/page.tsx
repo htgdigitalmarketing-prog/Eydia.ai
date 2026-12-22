@@ -113,13 +113,17 @@ export default function DashboardHub() {
     ? "Platform account"
     : `${user.tenant?.company_name ?? user.tenant?.name ?? "Your workspace"} · ${user.subscription?.plan_name ?? "No plan"}`;
 
-  // Only show the dashboards the user's plan actually grants (product scope first,
-  // then the plan's feature flags). Dashboards not in the plan are hidden, not
-  // shown as "Locked".
-  const visibleCards = (productCtx
-    ? CARDS.filter((c) => c.key === (productCtx === "gbp" ? "dash_gbp" : "dash_whatsapp"))
-    : CARDS
-  ).filter((c) => hasFeature(user, c.key));
+  // Only show the dashboards the user's plan actually grants.
+  const ownedCards = CARDS.filter((c) => hasFeature(user, c.key));
+  // Apply the product scope (from the marketing page they came in through) ONLY
+  // when the user actually owns that product. Otherwise a stale/mismatched scope
+  // (e.g. "whatsapp" while the plan only has GBP) would wrongly show "No dashboard"
+  // until the user clicks "Show all dashboards" — so fall back to all owned cards.
+  const scopedKey = productCtx === "gbp" ? "dash_gbp" : productCtx === "whatsapp" ? "dash_whatsapp" : null;
+  const scopedCards = scopedKey ? ownedCards.filter((c) => c.key === scopedKey) : ownedCards;
+  const visibleCards = scopedCards.length > 0 ? scopedCards : ownedCards;
+  // The view is genuinely scoped only when the scope is hiding some owned cards.
+  const isScoped = visibleCards.length > 0 && visibleCards.length < ownedCards.length;
 
   return (
     <div className="hub">
@@ -202,7 +206,7 @@ export default function DashboardHub() {
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <p className="hub-section-label" style={{ marginBottom: 0 }}>Your dashboards</p>
-            {productCtx && (
+            {isScoped && (
               <button
                 onClick={() => { clearProduct(); setProductCtx(null); }}
                 style={{ background: "none", border: "none", color: "var(--accent, #5b6bf5)", cursor: "pointer", fontSize: 13, fontWeight: 600, padding: 0 }}
@@ -235,8 +239,9 @@ export default function DashboardHub() {
                 than are currently shown (scoped view), clicking reveals them;
                 otherwise it takes the user to Billing to add more. */}
             {visibleCards.length > 0 && visibleCards.length < CARDS.length && (() => {
-              const ownedCount = CARDS.filter((c) => hasFeature(user, c.key)).length;
-              const canExpand = productCtx != null && ownedCount > visibleCards.length;
+              // Expand (reveal owned-but-hidden dashboards) only when the scope is
+              // actually hiding some; otherwise the card routes to Billing to add more.
+              const canExpand = isScoped;
               return (
                 <button
                   type="button"

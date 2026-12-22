@@ -82,19 +82,23 @@ class GbpPhotoController extends Controller
     {
         $data = $request->validate([
             'location' => ['required', 'string'],
-            'image_url' => ['required', 'url', 'max:1024'],
+            // Accept either a hosted URL or a base64 data: URI (AI Studio sends the
+            // generated image as a data URI); it is normalised/hosted below.
+            'image_url' => ['required', 'string', 'max:3000000'],
             'caption' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'in:COVER,PROFILE,LOGO,EXTERIOR,INTERIOR,PRODUCT,AT_WORK,FOOD_AND_DRINK,TEAMS,ADDITIONAL'],
             'schedule_at' => ['nullable', 'date'],
         ]);
         $location = GbpLocation::where('uuid', $data['location'])->firstOrFail();
 
+        $imageUrl = $this->normalizeImageUrl($data['image_url']);
+
         $scheduledAt = ! empty($data['schedule_at']) ? \Illuminate\Support\Carbon::parse($data['schedule_at']) : null;
 
         $photo = GbpPhoto::create([
             'tenant_id' => $request->user()->tenant_id,
             'gbp_location_id' => $location->id,
-            'image_url' => $data['image_url'],
+            'image_url' => $imageUrl,
             'caption' => $data['caption'] ?? null,
             'category' => $data['category'] ?? 'ADDITIONAL',
             'status' => ($scheduledAt && $scheduledAt->isFuture()) ? 'SCHEDULED' : 'DRAFT',
@@ -102,6 +106,38 @@ class GbpPhotoController extends Controller
         ]);
 
         return $this->ok(['photo' => $this->arr($photo->load('location'))], 201);
+    }
+
+    /**
+     * Accept a hosted image URL or a base64 data: URI. A data URI (what AI Studio
+     * sends) is saved to the public disk and its hosted URL returned, so Google
+     * only ever receives a real URL.
+     */
+    private function normalizeImageUrl(?string $imageUrl): string
+    {
+        $imageUrl = trim((string) $imageUrl);
+        if ($imageUrl === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image_url' => ['An image is required.'],
+            ]);
+        }
+        if (str_starts_with($imageUrl, 'data:')) {
+            $hosted = app(\App\Modules\Gbp\Services\GbpAiService::class)->hostDataUri($imageUrl);
+            if (! $hosted) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'image_url' => ['The image could not be saved. Please try again.'],
+                ]);
+            }
+
+            return $hosted;
+        }
+        if (! filter_var($imageUrl, FILTER_VALIDATE_URL) || mb_strlen($imageUrl) > 1024) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image_url' => ['Enter a valid image URL (or upload a file).'],
+            ]);
+        }
+
+        return $imageUrl;
     }
 
     public function publish(Request $request, string $uuid, GoogleGbpProvider $provider): JsonResponse
