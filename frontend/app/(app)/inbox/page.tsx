@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError, Conversation, InboxMessage, TemplateItem, WhatsAppAccountBlock } from "@/lib/api";
-import { getToken } from "@/lib/auth";
+import { getToken, isImpersonating } from "@/lib/auth";
+import { useUser } from "@/lib/user-context";
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "";
@@ -20,11 +21,16 @@ function formatTime(iso: string | null): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-function StatusIcon({ status }: { status: string }) {
+function StatusIcon({ status, adminView = true }: { status: string; adminView?: boolean }) {
   if (status === "read") return <span className="status-checks status-read">✓✓</span>;
   if (status === "delivered") return <span className="status-checks">✓✓</span>;
   if (status === "sent") return <span className="status-checks">✓</span>;
-  if (status === "failed") return <span className="status-checks" style={{ color: "var(--danger)" }} title="Delivery failed">⚠</span>;
+  if (status === "failed") {
+    // Delivery failures (and their reasons) are platform-admin only — a client
+    // never sees an error on their dashboard. Show a neutral sent tick instead.
+    if (!adminView) return <span className="status-checks">✓</span>;
+    return <span className="status-checks" style={{ color: "var(--danger)" }} title="Delivery failed">⚠</span>;
+  }
   return null;
 }
 
@@ -200,6 +206,12 @@ export default function InboxPage() {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [accountBlock, setAccountBlock] = useState<WhatsAppAccountBlock | null>(null);
+  // System/account errors (Meta block banner, per-message delivery failures) are
+  // visible ONLY to the platform admin — on their own account or while viewing a
+  // client's dashboard as admin. A real client never sees these on their dashboard.
+  const user = useUser();
+  const [adminView, setAdminView] = useState(false);
+  useEffect(() => { setAdminView(!!user?.is_super_admin || isImpersonating()); }, [user]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -844,7 +856,7 @@ export default function InboxPage() {
 
       {/* Account-level Meta block banner — NO message (manual, campaign or
           chatbot) will deliver until the owner fixes this in WhatsApp Manager. */}
-      {accountBlock && (() => {
+      {accountBlock && adminView && (() => {
         const isBilling = accountBlock.code === "131042";
         return (
           <div style={{
@@ -959,7 +971,7 @@ export default function InboxPage() {
                 <div style={{ fontSize: 13 }}>{msgInfo.type}</div>
               </div>
             </div>
-            {msgInfo.error_message && (
+            {adminView && msgInfo.error_message && (
               <div style={{ background: "#fdecec", padding: "8px 10px", borderRadius: 8, fontSize: 12, color: "#c53030", marginTop: 4 }}>
                 Error: {msgInfo.error_message} {msgInfo.error_code ? `(${msgInfo.error_code})` : ""}
               </div>
@@ -1151,9 +1163,9 @@ export default function InboxPage() {
                       )}
                       <div className="meta">
                         <span>{formatTime(msg.created_at)}</span>
-                        {msg.direction === "outbound" && <StatusIcon status={msg.status} />}
+                        {msg.direction === "outbound" && <StatusIcon status={msg.status} adminView={adminView} />}
                       </div>
-                      {msg.direction === "outbound" && msg.status === "failed" && (
+                      {adminView && msg.direction === "outbound" && msg.status === "failed" && (
                         <div style={{ marginTop: 4, fontSize: 11.5, color: "#c53030", background: "#fdecec", borderRadius: 6, padding: "4px 8px", lineHeight: 1.4 }}>
                           ⚠ Not delivered — {failureReason(msg.error_code, msg.error_message)}
                         </div>
