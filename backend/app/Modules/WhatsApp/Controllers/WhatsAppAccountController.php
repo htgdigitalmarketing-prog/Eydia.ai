@@ -140,31 +140,43 @@ class WhatsAppAccountController extends Controller
         }
     }
 
-    /** Maps Meta's messaging limit tier to a per-day unique-user number (null = unknown). */
+    /**
+     * Maps Meta's messaging limit tier to a per-day unique-user number
+     * (null = unknown, -1 = unlimited). Parses the tier generically (TIER_<n>,
+     * with K/M suffixes) so ANY tier Meta reports — including ones not in the
+     * classic 250/1K/10K/100K set — shows a real number instead of "As set by Meta".
+     */
     private function tierToNumber(?string $tier): ?int
     {
-        return match ($tier) {
-            'TIER_50' => 50,
-            'TIER_250' => 250,
-            'TIER_1K' => 1000,
-            'TIER_10K' => 10000,
-            'TIER_100K' => 100000,
-            'TIER_UNLIMITED' => -1, // -1 → "Unlimited" on the frontend
-            default => null,
-        };
+        if (! $tier) {
+            return null;
+        }
+        $t = strtoupper(trim($tier));
+        if ($t === 'TIER_UNLIMITED' || $t === 'UNLIMITED') {
+            return -1;
+        }
+        // Accept "TIER_2K", "2K", "TIER_250", "250", "TIER_1M", etc.
+        if (preg_match('/(\d+(?:\.\d+)?)\s*([KM]?)/', str_replace('TIER_', '', $t), $m)) {
+            $n = (float) $m[1];
+            $mult = $m[2] === 'K' ? 1000 : ($m[2] === 'M' ? 1000000 : 1);
+
+            return (int) round($n * $mult);
+        }
+
+        return null;
     }
 
     private function tierToLabel(?string $tier): string
     {
-        return match ($tier) {
-            'TIER_50' => '50 / day',
-            'TIER_250' => '250 / day',
-            'TIER_1K' => '1,000 / day',
-            'TIER_10K' => '10,000 / day',
-            'TIER_100K' => '100,000 / day',
-            'TIER_UNLIMITED' => 'Unlimited',
-            default => 'As set by Meta',
-        };
+        $n = $this->tierToNumber($tier);
+        if ($n === -1) {
+            return 'Unlimited';
+        }
+        if ($n === null) {
+            return 'As set by Meta';
+        }
+
+        return number_format($n) . ' / day';
     }
 
     public function connectManual(ConnectManualRequest $request): JsonResponse

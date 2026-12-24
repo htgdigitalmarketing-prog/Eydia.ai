@@ -106,19 +106,21 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                 fn (PendingRequest $g) => $g->get("/{$phoneNumberId}", ['fields' => $phoneFields]));
             $limitTier = $phone['messaging_limit_tier'] ?? null;
 
-            // Meta frequently OMITS messaging_limit_tier from a bundled field
-            // request — notably for numbers connected via the WhatsApp Business
-            // app (coexistence). Re-query it on its own so the dashboard shows
-            // the real current tier (e.g. TIER_10K) instead of falling back to a
-            // misleading "250 / day".
-            if (empty($limitTier)) {
-                try {
-                    $only = $this->perform('GET', "/{$phoneNumberId}", ['fields' => 'messaging_limit_tier'],
-                        fn (PendingRequest $g) => $g->get("/{$phoneNumberId}", ['fields' => 'messaging_limit_tier']));
-                    $limitTier = $only['messaging_limit_tier'] ?? null;
-                } catch (\Throwable $e) {
-                    // best effort — leave null
+            // Meta's BUNDLED field request frequently returns messaging_limit_tier
+            // STALE (e.g. a long-raised number still showing TIER_250) or OMITS it
+            // entirely — notably for numbers connected via the WhatsApp Business app
+            // (coexistence). A dedicated single-field request returns the CURRENT
+            // tier, so always re-query it on its own and prefer that fresh value;
+            // only fall back to the bundled one if the dedicated call returns nothing.
+            try {
+                $only = $this->perform('GET', "/{$phoneNumberId}", ['fields' => 'messaging_limit_tier'],
+                    fn (PendingRequest $g) => $g->get("/{$phoneNumberId}", ['fields' => 'messaging_limit_tier']));
+                $fresh = $only['messaging_limit_tier'] ?? null;
+                if (! empty($fresh)) {
+                    $limitTier = $fresh;
                 }
+            } catch (\Throwable $e) {
+                // best effort — keep the bundled value
             }
         }
 
