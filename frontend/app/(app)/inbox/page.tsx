@@ -30,6 +30,8 @@ function StatusIcon({ status }: { status: string }) {
 
 /** Turn Meta's delivery error into a short, plain-English reason the user can act on. */
 function failureReason(code: string | null, message: string | null): string {
+  // Prefer Meta's OWN exact text when we captured it (stored as "Meta: … (#code)").
+  if (message && message.trim().startsWith("Meta:")) return message.trim();
   switch (String(code ?? "")) {
     case "131026":
     case "133010":
@@ -858,6 +860,11 @@ export default function InboxPage() {
                 : "Meta has restricted this number (quality/policy). No message — manual, campaign, or AI chatbot — will reach customers until the restriction is lifted."}
               {" "}The AI chatbot is paused automatically while this is active (so it doesn't waste AI credits), and resumes on its own once sending works again.
             </div>
+            {accountBlock.message && (
+              <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 12.5, background: "#fdeaea", border: "1px solid #f3c2c2", borderRadius: 6, padding: "6px 9px" }}>
+                <strong>Meta&apos;s exact message:</strong> {accountBlock.message}
+              </div>
+            )}
             <div style={{ marginTop: 6 }}>
               <strong>Fix:</strong> open{" "}
               <a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noopener noreferrer"

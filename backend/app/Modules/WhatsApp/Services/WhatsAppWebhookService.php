@@ -342,8 +342,20 @@ class WhatsAppWebhookService extends BaseService
         }
         $code = isset($err['code']) ? (int) $err['code'] : null;
 
-        return MetaErrorMapper::mappedMessage($code)
-            ?? ($err['error_data']['details'] ?? $err['title'] ?? $err['message'] ?? null);
+        // Show Meta's OWN exact words (title + detail) when it sends them, with the
+        // code, so the inbox shows the real Meta error — not our paraphrase. Fall
+        // back to our mapped message only when Meta sent no text.
+        $title = trim((string) ($err['title'] ?? ''));
+        $detail = trim((string) ($err['error_data']['details'] ?? $err['message'] ?? ''));
+        // Keep both when they differ; a single value when one is empty or identical.
+        $parts = array_values(array_unique(array_filter([$title, $detail], fn ($p) => $p !== '')));
+        $raw = implode(' — ', $parts);
+
+        if ($raw !== '') {
+            return 'Meta: ' . $raw . ($code !== null ? " (#{$code})" : '');
+        }
+
+        return MetaErrorMapper::mappedMessage($code);
     }
 
     private function guessExtension(?string $mime, string $fallbackType): string
