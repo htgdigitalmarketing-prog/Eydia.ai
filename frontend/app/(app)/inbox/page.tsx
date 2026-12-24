@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, ApiError, Conversation, InboxMessage, TemplateItem } from "@/lib/api";
+import { api, ApiError, Conversation, InboxMessage, TemplateItem, WhatsAppAccountBlock } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 
 function timeAgo(iso: string | null): string {
@@ -197,6 +197,7 @@ export default function InboxPage() {
   const autoSelectWaId = useRef(searchParams.get("contact"));
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [accountBlock, setAccountBlock] = useState<WhatsAppAccountBlock | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -280,6 +281,7 @@ export default function InboxPage() {
         per_page: 500,
       });
       setConversations(res.conversations);
+      setAccountBlock(res.meta?.account_block ?? null);
       setListError(null);
     } catch (err) {
       setListError((err as ApiError).message || "Could not load conversations.");
@@ -837,6 +839,38 @@ export default function InboxPage() {
           <button className="btn-mini" onClick={downloadChatReport}>⬇ Download report</button>
         </div>
       </div>
+
+      {/* Account-level Meta block banner — NO message (manual, campaign or
+          chatbot) will deliver until the owner fixes this in WhatsApp Manager. */}
+      {accountBlock && (() => {
+        const isBilling = accountBlock.code === "131042";
+        return (
+          <div style={{
+            padding: "12px 16px", background: "#fff4f4", border: "1px solid #f3c2c2",
+            borderBottom: "none", color: "#8a1f1f", fontSize: 13.5, lineHeight: 1.5,
+          }}>
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>
+              ⚠ Your WhatsApp number {accountBlock.number ? `(${accountBlock.number}) ` : ""}is blocked by Meta — messages are NOT being delivered
+            </div>
+            <div>
+              {isBilling
+                ? "Meta reports a billing/payment issue on your WhatsApp Business Account. No message — manual, campaign, or AI chatbot — will reach customers until it's fixed."
+                : "Meta has restricted this number (quality/policy). No message — manual, campaign, or AI chatbot — will reach customers until the restriction is lifted."}
+              {" "}The AI chatbot is paused automatically while this is active (so it doesn't waste AI credits), and resumes on its own once sending works again.
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <strong>Fix:</strong> open{" "}
+              <a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noopener noreferrer"
+                style={{ color: "#8a1f1f", fontWeight: 700, textDecoration: "underline" }}>
+                Meta WhatsApp Manager
+              </a>
+              {isBilling
+                ? " → Account tools → Billing & payments, and add/fix a valid payment method, then send a test message."
+                : " → Phone numbers → check Quality rating & Account Quality, then request a review if restricted."}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className={`inbox-layout ${activeConv ? "chat-open" : ""}`} style={{ height: "auto", flex: 1, minHeight: 0, borderRadius: "0 0 var(--radius) var(--radius)" }}>
       {/* Toast */}

@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Models\WhatsappPhoneNumber;
 use App\Modules\WhatsApp\Resources\ConversationResource;
 use App\Modules\WhatsApp\Resources\MessageResource;
 use App\Modules\WhatsApp\Services\WhatsAppMessageService;
@@ -88,8 +89,28 @@ class InboxController extends Controller
                 'current_page' => $conversations->currentPage(),
                 'last_page' => $conversations->lastPage(),
                 'total' => $conversations->total(),
+                // Account-level Meta block (billing/restriction/policy) on this
+                // tenant's WhatsApp number, if any — drives the inbox warning banner
+                // so the owner knows NO message will deliver until they fix Meta.
+                'account_block' => $this->accountBlock(),
             ],
         ]);
+    }
+
+    /**
+     * The tenant's WhatsApp number account-level Meta block (billing/restriction/
+     * policy), if any — for the inbox warning banner. Returns the first blocked
+     * number's code/message/number, or null when everything is healthy.
+     */
+    private function accountBlock(): ?array
+    {
+        foreach (WhatsappPhoneNumber::query()->get() as $phone) {
+            if ($block = $phone->accountBlock()) {
+                return $block + ['number' => $phone->display_phone_number];
+            }
+        }
+
+        return null;
     }
 
     public function messages(Request $request, string $conversationUuid): JsonResponse

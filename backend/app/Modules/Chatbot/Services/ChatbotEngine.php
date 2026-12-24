@@ -62,6 +62,20 @@ class ChatbotEngine
             return;
         }
 
+        // Account-level Meta block (billing/restriction/policy): NOTHING this number
+        // sends will reach Meta right now, so generating an AI reply would only burn
+        // credits and leave a "Not delivered" bubble. Stay silent until the owner
+        // fixes it in WhatsApp Manager (surfaced as a banner in the inbox). The AI
+        // resumes on its own once a send succeeds again (block clears).
+        if ($block = $phone->accountBlock()) {
+            Log::warning('chatbot: skipped — WhatsApp number is blocked by Meta', [
+                'conversation' => $conversation->id,
+                'phone' => $phone->id,
+                'meta_code' => $block['code'],
+            ]);
+            return;
+        }
+
         // A tapped quick-reply/list button arrives as 'interactive' or 'button';
         // the button's title is already in $body, so treat it like plain text and
         // let the keyword rules match it (powers the button-driven lead funnel).

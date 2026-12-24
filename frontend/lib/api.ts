@@ -297,7 +297,7 @@ export const api = {
       if (params?.page) qs.set("page", String(params.page));
       if (params?.per_page) qs.set("per_page", String(params.per_page));
       const q = qs.toString();
-      return request<{ conversations: Conversation[]; meta: { current_page: number; last_page: number; total: number } }>(
+      return request<{ conversations: Conversation[]; meta: { current_page: number; last_page: number; total: number; account_block?: WhatsAppAccountBlock | null } }>(
         `/whatsapp/conversations${q ? `?${q}` : ""}`, { token }
       );
     },
@@ -1703,6 +1703,14 @@ export type AuthPayload = {
   token: string;
   token_type: string;
   expires_in: number;
+};
+
+/** Account-level Meta block on the WhatsApp number (billing/restriction/policy). */
+export type WhatsAppAccountBlock = {
+  code: string;
+  message: string;
+  at?: string | null;
+  number?: string | null;
 };
 
 export type Conversation = {
