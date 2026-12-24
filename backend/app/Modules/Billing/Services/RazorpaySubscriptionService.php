@@ -40,15 +40,22 @@ class RazorpaySubscriptionService
     {
         $cycle = BillingCycle::normalize($cycle);
         $meta = $plan->meta ?? [];
-        $cached = $meta['razorpay_plans'][$cycle] ?? null;
-        if ($cached) {
-            return $cached;
-        }
 
         $c = BillingCycle::config($cycle);
         // Razorpay charges the GST-inclusive amount (paise) each interval.
         $price = BillingCycle::price((float) $plan->price, $cycle);
         $amount = Gst::inclusivePaise($price, 0)['total']; // price already final
+
+        // A Razorpay Plan's amount is fixed once created, so we cache the plan id
+        // per cycle TOGETHER with the amount it was created for. If the plan's
+        // price or the cycle discount later changes, the cached amount no longer
+        // matches and we create a fresh Razorpay Plan — otherwise checkout would
+        // show the new price while Razorpay charges the old one.
+        $cached = $meta['razorpay_plans'][$cycle] ?? null;
+        // Legacy cache stored just the id string (unknown amount) — treat as stale.
+        if (is_array($cached) && ($cached['id'] ?? null) && (int) ($cached['amount'] ?? -1) === (int) $amount) {
+            return $cached['id'];
+        }
 
         $res = $this->client()->post('https://api.razorpay.com/v1/plans', [
             'period' => $c['period'],
@@ -70,7 +77,7 @@ class RazorpaySubscriptionService
         }
 
         $id = $res->json('id');
-        $meta['razorpay_plans'][$cycle] = $id;
+        $meta['razorpay_plans'][$cycle] = ['id' => $id, 'amount' => (int) $amount];
         $plan->forceFill(['meta' => $meta])->save();
 
         return $id;
