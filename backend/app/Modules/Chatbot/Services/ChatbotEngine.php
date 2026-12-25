@@ -65,9 +65,10 @@ class ChatbotEngine
         // Account-level Meta block (billing/restriction/policy): NOTHING this number
         // sends will reach Meta right now, so generating an AI reply would only burn
         // credits and leave a "Not delivered" bubble. Stay silent until the owner
-        // fixes it in WhatsApp Manager (surfaced as a banner in the inbox). The AI
-        // resumes on its own once a send succeeds again (block clears).
-        if ($block = $phone->accountBlock()) {
+        // fixes it in WhatsApp Manager (surfaced as a banner in the inbox). We only
+        // pause on a RECENT failure (last 20 min): once billing is fixed the chatbot
+        // retries on its own after the window and recovers — no manual send needed.
+        if ($block = $phone->accountBlock(20)) {
             Log::warning('chatbot: skipped — WhatsApp number is blocked by Meta', [
                 'conversation' => $conversation->id,
                 'phone' => $phone->id,

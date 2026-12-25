@@ -54,11 +54,16 @@ class WhatsappPhoneNumber extends Model
 
     /**
      * If this number's most recent outbound message failed with an account-level
-     * Meta block, return ['code','message','at'] — otherwise null. Used to pause
-     * the chatbot (so it stops wasting AI credits on sends that will fail) and to
-     * show one clear banner in the inbox instead of a red error on every bubble.
+     * Meta block, return ['code','message','at'] — otherwise null.
+     *
+     * @param int|null $freshMinutes When given, only report a block if that failure
+     *   happened within the last N minutes. The chatbot passes this so that, once
+     *   the owner fixes Meta billing, it RETRIES on its own after the window (rather
+     *   than staying paused forever — it would otherwise never send a new message to
+     *   clear the stale "last send failed" state → deadlock). The inbox banner calls
+     *   it with no window, so it stays visible to the admin until sending recovers.
      */
-    public function accountBlock(): ?array
+    public function accountBlock(?int $freshMinutes = null): ?array
     {
         $last = Message::withoutGlobalScopes()
             ->where('whatsapp_phone_number_id', $this->id)
@@ -68,6 +73,13 @@ class WhatsappPhoneNumber extends Model
 
         if (! $last || $last->status !== 'failed'
             || ! in_array((string) $last->error_code, self::ACCOUNT_BLOCK_CODES, true)) {
+            return null;
+        }
+
+        // Self-healing retry window for the chatbot: treat an old failure as "worth
+        // trying again" so a fixed account recovers without a manual send.
+        if ($freshMinutes !== null && $last->created_at
+            && $last->created_at->lt(now()->subMinutes($freshMinutes))) {
             return null;
         }
 
