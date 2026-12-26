@@ -61,7 +61,10 @@ class SuperAdminSeeder extends Seeder
             );
         }
 
-        $this->upsert($name, $email, $password, syncExisting: true);
+        // Only set the password when CREATING the first admin. An existing admin's
+        // password must survive every re-deploy (they may have changed it in-app) —
+        // re-seeding here must never reset it back to the .env value.
+        $this->upsert($name, $email, $password, syncExisting: false);
     }
 
     /**

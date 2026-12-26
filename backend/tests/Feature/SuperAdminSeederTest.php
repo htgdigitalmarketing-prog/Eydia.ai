@@ -6,6 +6,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class SuperAdminSeederTest extends TestCase
@@ -91,5 +92,41 @@ class SuperAdminSeederTest extends TestCase
         $this->assertSame(1, User::withoutGlobalScopes()->where('is_super_admin', true)->count());
         // Existing password left untouched.
         $this->assertSame($existing->fresh()->password, $existing->password);
+    }
+
+    /** Re-deploy with valid env creds must NOT reset an existing admin's password (item C). */
+    public function test_existing_admin_password_is_not_reset_on_redeploy(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $existing = User::withoutGlobalScopes()->forceCreate([
+            'tenant_id' => null,
+            'name' => 'Owner',
+            'email' => 'owner@eydia.in',
+            'password' => Hash::make('TheirChosenPass!1'), // changed in-app since first deploy
+            'is_super_admin' => true,
+            'status' => 'active',
+        ]);
+
+        $this->asProduction();
+        config(['superadmin.email' => 'owner@eydia.in', 'superadmin.password' => 'EnvBootstrap!2026']);
+
+        (new SuperAdminSeeder)->run();
+
+        $fresh = $existing->fresh();
+        $this->assertTrue(Hash::check('TheirChosenPass!1', $fresh->password), 'in-app password must survive the deploy');
+        $this->assertFalse(Hash::check('EnvBootstrap!2026', $fresh->password), 'env password must not overwrite it');
+    }
+
+    /** First-time bootstrap (no admin yet) still creates one with the env password. */
+    public function test_first_admin_is_created_with_env_password(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->asProduction();
+        config(['superadmin.email' => 'owner@eydia.in', 'superadmin.password' => 'EnvBootstrap!2026']);
+
+        (new SuperAdminSeeder)->run();
+
+        $admin = User::withoutGlobalScopes()->where('email', 'owner@eydia.in')->firstOrFail();
+        $this->assertTrue(Hash::check('EnvBootstrap!2026', $admin->password));
     }
 }
