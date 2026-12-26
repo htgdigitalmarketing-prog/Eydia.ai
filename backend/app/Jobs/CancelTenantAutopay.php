@@ -50,13 +50,19 @@ class CancelTenantAutopay implements ShouldQueue
             ->whereNotIn('status', ['cancelled', 'expired'])
             ->get();
 
+        $failed = [];
         foreach ($subs as $sub) {
-            // cancel_at_cycle_end = 0 → stop billing now, not at the next cycle.
-            if (! $razorpay->cancelSubscription($sub->gateway_subscription_id, false)) {
-                // Throw so the queue retries; the delete already happened regardless.
-                throw new \RuntimeException(
-                    "Razorpay cancel failed for {$sub->gateway_subscription_id}: " . (string) $razorpay->getLastError()
-                );
+            try {
+                // cancel_at_cycle_end = 0 → stop billing now, not at the next cycle.
+                if (! $razorpay->cancelSubscription($sub->gateway_subscription_id, false)) {
+                    $failed[] = $sub->gateway_subscription_id; // keep cancelling the rest
+
+                    continue;
+                }
+            } catch (\Throwable $e) {
+                $failed[] = $sub->gateway_subscription_id;
+
+                continue;
             }
 
             $sub->forceFill(['status' => 'cancelled', 'cancelled_at' => now()])->saveQuietly();
@@ -64,6 +70,12 @@ class CancelTenantAutopay implements ShouldQueue
                 'tenant_id' => $this->tenantId,
                 'subscription' => $sub->gateway_subscription_id,
             ]);
+        }
+
+        // One subscription failing must not stop the others; throw at the end so the
+        // queue retries only what is still outstanding (already-cancelled ones no-op).
+        if ($failed !== []) {
+            throw new \RuntimeException('Razorpay cancel failed for: ' . implode(', ', $failed));
         }
     }
 }

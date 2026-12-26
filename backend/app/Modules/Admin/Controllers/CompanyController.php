@@ -118,6 +118,11 @@ class CompanyController extends Controller
     {
         $sub = Subscription::withoutGlobalScopes()->where('tenant_id', $tenantId)->latest('id')->first();
         if ($sub) {
+            // Stop the Razorpay autopay mandate too, or it keeps charging after the
+            // plan is removed (bg retries until Razorpay confirms).
+            if ($sub->gateway_subscription_id) {
+                \App\Jobs\CancelRazorpaySubscriptionById::dispatch($sub->gateway_subscription_id);
+            }
             $sub->update(['status' => 'cancelled', 'current_period_end' => now()]);
         }
     }

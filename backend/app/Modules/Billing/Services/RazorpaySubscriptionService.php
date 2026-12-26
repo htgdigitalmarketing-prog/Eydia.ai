@@ -138,7 +138,16 @@ class RazorpaySubscriptionService
             'cancel_at_cycle_end' => $atCycleEnd ? 1 : 0,
         ]);
         if ($res->failed()) {
-            $this->lastError = 'Razorpay: ' . data_get($res->json(), 'error.description', 'could not cancel.');
+            $desc = (string) data_get($res->json(), 'error.description', 'could not cancel.');
+
+            // Already cancelled / completed / expired → there is nothing left to
+            // charge, so the goal is met. Treat it as success (idempotent), but do
+            // NOT match a plain transient "could not cancel" (no past-tense state).
+            if (preg_match('/already|cancelled|canceled|completed|expired|not .*active/i', $desc)) {
+                return true;
+            }
+
+            $this->lastError = 'Razorpay: ' . $desc;
 
             return false;
         }

@@ -317,11 +317,20 @@ class BillingController extends Controller
 
         $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
 
+        // Capture the mandate being replaced BEFORE applyPlan overwrites it, so we
+        // can cancel the old autopay once the new one is verified (upgrade/switch).
+        $oldGatewayId = Subscription::latest('id')->first()?->gateway_subscription_id;
+
         $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle, [
             'gateway' => 'razorpay',
             'gateway_subscription_id' => $data['razorpay_subscription_id'],
         ]);
         $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id'], $cycle);
+
+        // New mandate is live → cancel the old one so it stops charging in parallel.
+        if ($oldGatewayId && $oldGatewayId !== $data['razorpay_subscription_id']) {
+            \App\Jobs\CancelRazorpaySubscriptionById::dispatch($oldGatewayId);
+        }
 
         Log::info('billing.verifySubscription: autopay active', ['plan' => $plan->name, 'sub' => $data['razorpay_subscription_id']]);
 
