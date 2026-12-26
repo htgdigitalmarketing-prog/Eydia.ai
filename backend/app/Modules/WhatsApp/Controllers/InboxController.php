@@ -165,7 +165,7 @@ class InboxController extends Controller
 
         if ($type === 'text') {
             if (! $conversation->windowIsOpen()) {
-                return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', 422);
+                return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', [], 422);
             }
             $result = $this->messages->sendText($phone, $to, $data['body']);
         } else {
@@ -220,7 +220,7 @@ class InboxController extends Controller
         $this->guardConversationAccess($conversation);
 
         if (! $conversation->windowIsOpen()) {
-            return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', 422);
+            return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', [], 422);
         }
 
         $data = $request->validate([
@@ -292,7 +292,7 @@ class InboxController extends Controller
         $this->guardConversationAccess($conversation);
 
         if (! $conversation->windowIsOpen()) {
-            return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', 422);
+            return $this->fail('The 24-hour messaging window has expired. Send a template message to re-open the conversation.', [], 422);
         }
 
         $request->validate([
@@ -317,7 +317,7 @@ class InboxController extends Controller
 
         $allowedMimes = self::MEDIA_TYPES[$mediaType];
         if ($allowedMimes !== [] && ! in_array($mime, $allowedMimes, true)) {
-            return $this->fail("Invalid file type for {$mediaType}. Got: {$mime}", 422);
+            return $this->fail("Invalid file type for {$mediaType}. Got: {$mime}", [], 422);
         }
 
         $phone = $conversation->phoneNumber;

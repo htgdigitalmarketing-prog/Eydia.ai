@@ -48,11 +48,14 @@ class Contact extends Model
 
         return $query->where(function ($q) use ($tags) {
             foreach ($tags as $tag) {
-                // Normalise tag_list to ",tag1,tag2," (strip spaces) then exact-match
-                // the tag between commas — identical to Contact::hotPrioritySql().
-                $needle = '%,' . str_replace(' ', '', $tag) . ',%';
+                // Normalise separators (, ; |) to commas and strip spaces on BOTH
+                // sides, then exact-match the tag between commas. LIKE wildcards in
+                // the tag are escaped with ~ so a tag of "%" or "_" can never match
+                // every contact. (~ is a literal in both MySQL and SQLite string
+                // literals, so ESCAPE '~' is portable across them.)
+                $needle = '%,' . str_replace(['~', '%', '_'], ['~~', '~%', '~_'], str_replace(' ', '', $tag)) . ',%';
                 $q->orWhereRaw(
-                    "CONCAT(',', REPLACE(REPLACE(COALESCE(tag_list, ''), ', ', ','), ' ', ''), ',') LIKE ?",
+                    "CONCAT(',', REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(tag_list, ''), ';', ','), '|', ','), ', ', ','), ' ', ''), ',') LIKE ? ESCAPE '~'",
                     [$needle]
                 );
             }

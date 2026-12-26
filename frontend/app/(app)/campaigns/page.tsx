@@ -295,7 +295,14 @@ export default function CampaignsPage() {
   function extractNumbers(text: string): string[] {
     const out: string[] = [];
     for (const line of text.split(/\r?\n/)) {
-      for (const cell of line.split(/[,;\t|]+/)) {
+      for (const rawCell of line.split(/[,;\t|]+/)) {
+        // Clean the cell, then accept it ONLY if it looks like a phone number:
+        // strip surrounding quotes and a trailing ".0" (Excel turns a number column
+        // into e.g. "919876543210.0"), then require it to contain nothing but
+        // digits / spaces / + - ( ). This rejects dates ("2026-12-24 14:05"), order
+        // ids ("ORD-202612240001") and anything with stray letters/punctuation.
+        let cell = rawCell.trim().replace(/^["']+|["']+$/g, "").trim().replace(/\.0+$/, "");
+        if (!/^[+\d\s()-]+$/.test(cell)) continue;
         const digits = cell.replace(/\D/g, "");
         if (digits.length >= 10 && digits.length <= 15) out.push(digits);
       }

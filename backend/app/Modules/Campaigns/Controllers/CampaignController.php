@@ -180,7 +180,7 @@ class CampaignController extends Controller
             ->firstOrFail();
 
         if (!in_array($campaign->status, ['draft', 'scheduled'])) {
-            return $this->fail('Campaign can only be started from draft or scheduled status.', 422);
+            return $this->fail('Campaign can only be started from draft or scheduled status.', [], 422);
         }
 
         $campaign->update([
@@ -205,7 +205,7 @@ class CampaignController extends Controller
         $campaign = Campaign::where('uuid', $uuid)->firstOrFail();
 
         if ($campaign->status !== 'running') {
-            return $this->fail('Only running campaigns can be paused.', 422);
+            return $this->fail('Only running campaigns can be paused.', [], 422);
         }
 
         $campaign->update(['status' => 'paused']);
@@ -235,7 +235,7 @@ class CampaignController extends Controller
         $campaign = Campaign::where('uuid', $uuid)->firstOrFail();
 
         if ($campaign->status !== 'draft') {
-            return $this->fail('Only draft campaigns can be deleted.', 422);
+            return $this->fail('Only draft campaigns can be deleted.', [], 422);
         }
 
         $campaign->delete();

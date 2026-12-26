@@ -31,7 +31,15 @@ class ContactController extends Controller
         }
 
         if ($tag = $request->query('tag')) {
-            $query->whereHas('tags', fn ($q) => $q->where('tags.uuid', $tag));
+            // Tags live in the free-text contacts.tag_list column (the contact_tag
+            // pivot is never written). Resolve the tag UUID to its name and match
+            // tag_list, the same way campaigns and the Hot List do.
+            $tagName = Tag::query()->where('uuid', $tag)->value('name');
+            if ($tagName !== null && $tagName !== '') {
+                $query->withAnyTag([$tagName]);
+            } else {
+                $query->whereRaw('1 = 0'); // unknown tag → no matches (never "all")
+            }
         }
 
         if ($request->query('hot') === '1') {
