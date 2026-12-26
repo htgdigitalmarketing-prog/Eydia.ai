@@ -44,6 +44,20 @@ class AuthenticateApiKey
             return $this->fail('Invalid API key.', [], 401);
         }
 
+        // A suspended / disabled / deleted user keeps no API access.
+        if (! method_exists($user, 'isActive') || ! $user->isActive() || (method_exists($user, 'trashed') && $user->trashed())) {
+            return $this->fail('This account is no longer active.', [], 401);
+        }
+
+        // The company (tenant) behind the key must be active too — a suspended or
+        // deleted company's key must stop working (mirrors EnsureTenant).
+        if ($user->tenant_id !== null) {
+            $tenant = \App\Models\Tenant::withoutGlobalScopes()->find($user->tenant_id);
+            if ($tenant === null || $tenant->trashed() || $tenant->isSuspended()) {
+                return $this->fail('This company is not active. Please contact support.', [], 403);
+            }
+        }
+
         // Bind the user to the request + default guard so tenant scoping works.
         $request->setUserResolver(fn () => $user);
         Auth::guard('api')->setUser($user);
