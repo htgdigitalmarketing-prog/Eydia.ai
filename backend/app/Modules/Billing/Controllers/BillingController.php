@@ -158,6 +158,14 @@ class BillingController extends Controller
         ]);
 
         $plan = Plan::where('uuid', $data['plan_id'])->where('is_active', true)->firstOrFail();
+
+        // This endpoint only assigns FREE plans. A paid plan must go through
+        // checkout (createOrder → verifyPayment, or subscribeAuto) so the payment is
+        // actually captured — never activate a paid plan here without payment.
+        if ((float) $plan->price > 0) {
+            return $this->fail('This plan requires payment. Please complete checkout to activate it.', [], 422);
+        }
+
         $subscription = $this->applyPlan($plan, $request->user()->tenant_id);
 
         return $this->ok(['subscription' => $this->subscriptionArray($subscription)]);
