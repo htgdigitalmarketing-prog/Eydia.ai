@@ -5,47 +5,82 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 /**
- * Bootstraps a single platform super admin (tenant_id null). Credentials come
- * from env so no secret is committed; falls back to a documented default in
- * local only.
+ * Bootstraps a single platform super admin (tenant_id null).
  *
- * Password behaviour: when SUPER_ADMIN_PASSWORD is set, it is synced on EVERY
- * run — so changing .env and re-running the seeder resets the password. When it
- * is not set, the local default is only applied on first creation (an existing
- * account's password is never clobbered with the default).
+ * Credentials are read via config('superadmin.*') — NOT env() — because the
+ * deploy hook caches the config, and a cached-config process never loads .env
+ * (so env() would return null here and the old code fell back to the public
+ * default admin@example.com / "password"). config() stays correct cached or not.
+ *
+ * Production rules:
+ *  - No admin@example.com / "password" fallback.
+ *  - Missing or weak credentials: if a super admin already exists, skip with a
+ *    warning (don't break deploys); if none exists, fail loudly so the operator
+ *    sets real credentials.
+ * Outside production a documented default is kept for local convenience.
  */
 class SuperAdminSeeder extends Seeder
 {
+    /** Passwords too well-known to ever allow in production. */
+    private const WEAK_PASSWORDS = ['', 'password', 'secret', 'changeme', 'admin', 'admin123', '12345678'];
+
     public function run(): void
     {
-        $email = env('SUPER_ADMIN_EMAIL', 'admin@example.com');
-        $password = (string) env('SUPER_ADMIN_PASSWORD', '');
+        $name = (string) (config('superadmin.name') ?: 'Super Admin');
+        $email = trim((string) config('superadmin.email'));
+        $password = (string) config('superadmin.password');
 
-        // Defence in depth: a weak/blank super-admin password must NEVER create a
-        // usable login in production (this is a public repo, so the documented
-        // defaults are known to everyone). Fail loudly so the operator sets a
-        // strong SUPER_ADMIN_PASSWORD in .env before seeding.
-        $weak = in_array(mb_strtolower(trim($password)), ['', 'password', 'secret', 'changeme', 'admin', 'admin123'], true);
-        if (app()->environment('production') && $weak) {
+        // Local/dev convenience: a documented default so a fresh clone can log in.
+        // Never applied in production (handled by the guard below).
+        if (! app()->environment('production')) {
+            $email = $email !== '' ? $email : 'admin@example.com';
+            $this->upsert($name, $email, $password !== '' ? $password : 'password', syncExisting: $password !== '');
+
+            return;
+        }
+
+        // --- Production ---
+        $weak = $email === '' || in_array(mb_strtolower(trim($password)), self::WEAK_PASSWORDS, true);
+        $superAdminExists = User::withoutGlobalScopes()->where('is_super_admin', true)->exists();
+
+        if ($weak) {
+            if ($superAdminExists) {
+                $msg = 'SuperAdminSeeder: SUPER_ADMIN_EMAIL/PASSWORD missing or weak — skipping (a super admin already exists).';
+                $this->command?->warn($msg);
+                Log::warning($msg);
+
+                return;
+            }
+
             throw new \RuntimeException(
-                'Refusing to seed the super admin: set SUPER_ADMIN_PASSWORD in .env to a strong, unique value before seeding in production.'
+                'Cannot bootstrap the first super admin: set SUPER_ADMIN_EMAIL and a strong, unique '
+                . 'SUPER_ADMIN_PASSWORD in .env, then re-run the seeder.'
             );
         }
 
+        $this->upsert($name, $email, $password, syncExisting: true);
+    }
+
+    /**
+     * Create the super admin, or update an existing one. The password is only
+     * overwritten when $syncExisting is true (so a blank env value never clobbers
+     * an existing account's password).
+     */
+    private function upsert(string $name, string $email, string $password, bool $syncExisting): void
+    {
         $admin = User::withoutGlobalScopes()->firstOrNew(['email' => $email, 'tenant_id' => null]);
         $admin->forceFill([
-            'name' => env('SUPER_ADMIN_NAME', 'Super Admin'),
+            'name' => $name,
             'is_super_admin' => true,
             'status' => 'active',
             'email_verified_at' => now(),
         ]);
 
-        if ($password !== '') {
-            $admin->password = Hash::make($password); // explicit env value → always sync
-        } elseif (!$admin->exists) {
-            $admin->password = Hash::make('password'); // local-only convenience; production is blocked above
+        if ($syncExisting || ! $admin->exists) {
+            $admin->password = Hash::make($password);
         }
 
         $admin->save();
