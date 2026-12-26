@@ -53,6 +53,12 @@ class User extends Authenticatable implements JWTSubject
         return $this->is_super_admin === true;
     }
 
+    /** Only "active" users may sign in or make authenticated requests. */
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
     public function isBdm(): bool
     {
         return $this->is_bdm === true;

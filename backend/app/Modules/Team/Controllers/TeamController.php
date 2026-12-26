@@ -131,6 +131,11 @@ class TeamController extends Controller
         }
         $user->update(['status' => $user->status === 'active' ? 'suspended' : 'active']);
 
+        // A suspended member must stop receiving customer push notifications.
+        if (! $user->isActive()) {
+            \App\Models\DeviceToken::forgetUser($user->id);
+        }
+
         return $this->ok(['member' => $this->memberArray($user->fresh())]);
     }
 
@@ -142,6 +147,7 @@ class TeamController extends Controller
         if ($user->id === $request->user()->id) {
             return $this->fail('You cannot remove your own account.', [], 422);
         }
+        \App\Models\DeviceToken::forgetUser($user->id); // stop pushes to a removed member
         $user->delete();
 
         return $this->ok(['message' => 'Team member removed.']);

@@ -71,7 +71,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     });
 
     // Authenticated, tenant-scoped module routes mount here.
-    Route::middleware(['auth:api', 'tenant'])->group(function () {
+    Route::middleware(['auth:api', 'active', 'tenant'])->group(function () {
         Route::get('/ping', fn() => response()->json([
             'success' => true,
             'data' => ['pong' => true, 'tenant_id' => auth()->user()->tenant_id],

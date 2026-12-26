@@ -50,7 +50,8 @@ class MobileAuthController extends Controller
         $userId = $entry['user_id'] ?? null;
         $user = $userId ? User::withoutGlobalScopes()->find($userId) : null;
 
-        if (! $user) {
+        // Refuse a suspended/disabled (or deleted) user even with a valid hand-off code.
+        if (! $user || ! $user->isActive() || $user->trashed()) {
             return redirect($this->frontend('/login', ['error' => 'link_expired']));
         }
 
@@ -108,6 +109,7 @@ class MobileAuthController extends Controller
             ->exists();
 
         auth('api')->logout();
+        \App\Models\DeviceToken::forgetUser($user->id); // stop pushes to the deleted account
         $user->delete(); // soft delete — keeps records for tax/audit
 
         // Last member of the workspace → soft-delete the tenant too. Invoices and

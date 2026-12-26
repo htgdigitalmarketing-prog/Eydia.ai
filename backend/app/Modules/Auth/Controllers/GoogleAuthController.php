@@ -101,7 +101,7 @@ class GoogleAuthController extends Controller
 
         $user = $this->findOrCreateUser($profile, $refreshToken);
 
-        if ($user->status === 'disabled') {
+        if (! $user->isActive()) {
             return redirect($this->frontend('/login', ['google_error' => 'account_disabled']));
         }
 
@@ -155,8 +155,8 @@ class GoogleAuthController extends Controller
             'picture' => $info['picture'] ?? null,
         ], null);
 
-        if ($user->status === 'disabled') {
-            return $this->fail('This account has been disabled.', [], 403, 'tenant_suspended');
+        if (! $user->isActive()) {
+            return $this->fail('This account is not active. Please contact your administrator.', [], 403, 'tenant_suspended');
         }
 
         $token = auth('api')->login($user);

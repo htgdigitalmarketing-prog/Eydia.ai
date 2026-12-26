@@ -48,6 +48,7 @@ class PushNotificationService
         try {
             $tokens = DeviceToken::withoutGlobalScopes()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('user_id', $this->activeUserIds($tenantId))
                 ->get(['token', 'provider']);
 
             $this->send($tokens, $title, $body, $data);
@@ -65,7 +66,10 @@ class PushNotificationService
     public function notifyUsers(int $tenantId, array $userIds, string $title, string $body, array $data = []): void
     {
         try {
-            $userIds = array_values(array_unique(array_filter($userIds)));
+            $userIds = array_values(array_intersect(
+                array_unique(array_filter($userIds)),
+                $this->activeUserIds($tenantId),
+            ));
             if ($userIds === []) {
                 return;
             }
@@ -142,6 +146,9 @@ class PushNotificationService
 
         $ids = [];
         foreach ($users as $user) {
+            if (! $user->isActive() || $user->trashed()) {
+                continue; // suspended / disabled / removed members get no pushes
+            }
             if ($user->is_super_admin) {
                 continue; // super admins never get tenant-wide pushes
             }
@@ -169,7 +176,18 @@ class PushNotificationService
         return User::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->get()
-            ->filter(fn (User $u) => ! $u->is_super_admin && $this->userHasAnyRole($u, ['tenant-owner', 'manager']))
+            ->filter(fn (User $u) => $u->isActive() && ! $u->trashed() && ! $u->is_super_admin && $this->userHasAnyRole($u, ['tenant-owner', 'manager']))
+            ->pluck('id')
+            ->all();
+    }
+
+    /** IDs of users in this tenant who may still receive pushes (active + not soft-deleted). */
+    private function activeUserIds(int $tenantId): array
+    {
+        return User::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
             ->pluck('id')
             ->all();
     }

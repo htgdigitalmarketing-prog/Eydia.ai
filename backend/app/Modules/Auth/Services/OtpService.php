@@ -136,16 +136,17 @@ class OtpService
         return strlen($digits) > 10 ? substr($digits, -10) : $digits;
     }
 
-    /** The active user whose phone ends with these digits. */
+    /** The user whose phone ends with these digits (any status; the login flow blocks non-active ones). */
     private function findUserByPhone(string $phone): ?User
     {
         if ($phone === '') {
             return null;
         }
 
+        // Match suspended/disabled users too, so OTP sign-in REFUSES them (in
+        // AuthService::loginViaUser) instead of silently creating a new account.
         $base = User::withoutGlobalScopes()
-            ->whereNotNull('phone')
-            ->where('status', '!=', 'disabled');
+            ->whereNotNull('phone');
 
         // MySQL/MariaDB: strip the common separators with nested REPLACE (works on
         // every version — no REGEXP_REPLACE, which needs MySQL 8+) and compare the

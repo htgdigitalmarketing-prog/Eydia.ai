@@ -44,7 +44,7 @@ Route::prefix('auth')->group(function () {
     // Meta Lead Ads "connect" callback (public browser redirect).
     Route::get('/meta-leads/callback', [MetaLeadsController::class, 'callback']);
 
-    Route::middleware('auth:api')->group(function () {
+    Route::middleware(['auth:api', 'active'])->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/profile', [AuthController::class, 'updateProfile']);
         Route::post('/change-password', [AuthController::class, 'changePassword']);

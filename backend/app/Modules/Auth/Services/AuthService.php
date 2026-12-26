@@ -38,10 +38,10 @@ class AuthService extends BaseService
         /** @var User $user */
         $user = auth('api')->user();
 
-        if ($user->status === 'disabled') {
+        if (! $user->isActive()) {
             auth('api')->logout();
             throw ValidationException::withMessages([
-                'email' => ['This account has been disabled.'],
+                'email' => ['This account is not active. Please contact your administrator.'],
             ]);
         }
 
@@ -53,9 +53,9 @@ class AuthService extends BaseService
     /** Issue a token for a user who authenticated some other way (e.g. mobile OTP). */
     public function loginViaUser(User $user): array
     {
-        if ($user->status === 'disabled') {
+        if (! $user->isActive()) {
             throw ValidationException::withMessages([
-                'phone' => ['This account has been disabled.'],
+                'phone' => ['This account is not active. Please contact your administrator.'],
             ]);
         }
 
@@ -80,6 +80,13 @@ class AuthService extends BaseService
     {
         $token = auth('api')->refresh();
         $user = auth('api')->setToken($token)->user();
+
+        // A suspended/disabled (or vanished) user must not be able to refresh into a
+        // fresh token. Treat it like an invalid session → the controller returns 401.
+        if (! $user || ! $user->isActive()) {
+            auth('api')->logout();
+            throw new \PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException('Account is not active.');
+        }
 
         return $this->tokenResponse($user, $token);
     }

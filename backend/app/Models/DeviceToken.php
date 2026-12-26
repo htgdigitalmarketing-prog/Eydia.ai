@@ -23,4 +23,10 @@ class DeviceToken extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /** Remove every push token for a user (on suspend, removal or account deletion). */
+    public static function forgetUser(int $userId): void
+    {
+        static::withoutGlobalScopes()->where('user_id', $userId)->delete();
+    }
 }
