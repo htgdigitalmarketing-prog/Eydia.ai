@@ -27,7 +27,7 @@ class ClientController extends Controller
     public function update(Request $request, string $uuid): JsonResponse
     {
         $client = Client::where('uuid', $uuid)->firstOrFail();
-        $client->update($this->validated($request));
+        $client->update($this->validated($request, partial: true));
 
         return $this->ok(['client' => $this->arr($client->fresh())]);
     }
@@ -52,10 +52,14 @@ class ClientController extends Controller
         return $this->ok(['url' => url('media/' . $path), 'path' => $path]);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $partial = false): array
     {
+        // On update (partial) a Hide/Show toggle sends only is_active, so name must
+        // not be required — "sometimes" validates it only when it is actually sent.
+        $req = $partial ? 'sometimes' : 'required';
+
         return $request->validate([
-            'name' => ['required', 'string', 'max:160'],
+            'name' => [$req, 'string', 'max:160'],
             'logo_url' => ['nullable', 'string', 'max:1000'],
             'website' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],

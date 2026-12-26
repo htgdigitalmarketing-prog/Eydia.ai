@@ -20,7 +20,7 @@ return new class extends Migration {
             $table->string('name')->nullable();
             $table->string('email')->nullable();
             $table->string('company')->nullable();
-            $table->string('tag_list', 255)->nullable();
+            $table->string('tag_list', 500)->nullable();
             $table->string('source', 64)->nullable();       // manual | import | inbound | campaign | api
             $table->foreignId('lead_status_id')->nullable()->constrained('lead_statuses')->nullOnDelete();
             $table->foreignId('assigned_agent_id')->nullable()->constrained('users')->nullOnDelete();

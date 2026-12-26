@@ -129,9 +129,9 @@ class CampaignController extends Controller
         $audienceFilter = $data['audience_filter'] ?? [];
 
         if (!empty($audienceFilter['tags'])) {
-            $audienceQuery->whereHas('tags', function ($q) use ($audienceFilter) {
-                $q->whereIn('tags.name', $audienceFilter['tags']);
-            });
+            // Tags live in the free-text contacts.tag_list column (the contact_tag
+            // pivot is never written), so match there — like the Hot List does.
+            $audienceQuery->withAnyTag((array) $audienceFilter['tags']);
         }
 
         if (!empty($audienceFilter['source'])) {

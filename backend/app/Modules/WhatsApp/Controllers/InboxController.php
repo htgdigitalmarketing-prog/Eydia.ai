@@ -306,6 +306,15 @@ class InboxController extends Controller
         $caption = $request->input('caption');
         $mime = $file->getMimeType();
 
+        // The app records voice notes as AAC .m4a. PHP sniffs those by content,
+        // not name, and reports them as video/mp4 or audio/x-m4a — neither of which
+        // is a valid WhatsApp audio type. Normalise all m4a/mp4 audio containers to
+        // audio/mp4 so they pass validation AND are uploaded to Meta with a correct
+        // audio content type.
+        if ($mediaType === 'audio' && in_array($mime, ['audio/x-m4a', 'audio/m4a', 'video/mp4'], true)) {
+            $mime = 'audio/mp4';
+        }
+
         $allowedMimes = self::MEDIA_TYPES[$mediaType];
         if ($allowedMimes !== [] && ! in_array($mime, $allowedMimes, true)) {
             return $this->fail("Invalid file type for {$mediaType}. Got: {$mime}", 422);

@@ -287,17 +287,29 @@ export default function CampaignsPage() {
     }
   }
 
-  // Bulk send
+  // Bulk send.
+  // ONE rule for both the textarea and file import: go line by line, then split
+  // each line into cells (comma / tab / semicolon / pipe), and keep a cell only if
+  // it reduces to 10–15 digits. This prevents digits being joined ACROSS lines or
+  // across columns (which produced impossible 36-digit / glued numbers before).
+  function extractNumbers(text: string): string[] {
+    const out: string[] = [];
+    for (const line of text.split(/\r?\n/)) {
+      for (const cell of line.split(/[,;\t|]+/)) {
+        const digits = cell.replace(/\D/g, "");
+        if (digits.length >= 10 && digits.length <= 15) out.push(digits);
+      }
+    }
+    return out;
+  }
+
   function parseNumbers(text: string): string[] {
-    return text.split(/[\n,;]+/).map((n) => n.trim().replace(/[^0-9+]/g, "")).filter((n) => n.length >= 10);
+    return extractNumbers(text);
   }
 
   async function importNumbersFile(file: File) {
     const text = await file.text();
-    // Pull every phone-number-like token from any column of a CSV/TXT (skips headers automatically).
-    const found = (text.match(/\+?\d[\d\s\-()]{8,}\d/g) || [])
-      .map((t) => t.replace(/[^0-9+]/g, ""))
-      .filter((n) => n.length >= 10);
+    const found = extractNumbers(text);
     if (found.length === 0) { setError(`No phone numbers found in ${file.name}`); return; }
     let added = 0;
     setBulkNumbers((prev) => {

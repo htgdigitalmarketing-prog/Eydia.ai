@@ -33,6 +33,32 @@ class Contact extends Model
     /** A contact is on the Hot List when the AI has added this tag to contacts.tag_list. */
     public const HOT_TAG = 'Hot';
 
+    /**
+     * Filter to contacts whose plain-text tag_list contains ANY of the given tags
+     * (exact tag match, normalised the same way the Hot List does). Tags live in the
+     * free-text contacts.tag_list column, NOT the contact_tag pivot (which is never
+     * populated) — so campaigns/segments must match here.
+     */
+    public function scopeWithAnyTag(\Illuminate\Database\Eloquent\Builder $query, array $tags): \Illuminate\Database\Eloquent\Builder
+    {
+        $tags = array_values(array_filter(array_map('trim', $tags), fn ($t) => $t !== ''));
+        if ($tags === []) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($tags) {
+            foreach ($tags as $tag) {
+                // Normalise tag_list to ",tag1,tag2," (strip spaces) then exact-match
+                // the tag between commas — identical to Contact::hotPrioritySql().
+                $needle = '%,' . str_replace(' ', '', $tag) . ',%';
+                $q->orWhereRaw(
+                    "CONCAT(',', REPLACE(REPLACE(COALESCE(tag_list, ''), ', ', ','), ' ', ''), ',') LIKE ?",
+                    [$needle]
+                );
+            }
+        });
+    }
+
     /** Tag names from the plain-text tag_list column ("Hot, Delhi" => ["Hot", "Delhi"]). */
     public function tagNames(): array
     {

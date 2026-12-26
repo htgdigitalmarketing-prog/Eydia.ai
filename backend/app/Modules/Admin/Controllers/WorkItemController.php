@@ -35,7 +35,7 @@ class WorkItemController extends Controller
     public function update(Request $request, string $uuid): JsonResponse
     {
         $item = WorkItem::where('uuid', $uuid)->firstOrFail();
-        $item->update($this->validated($request));
+        $item->update($this->validated($request, partial: true));
 
         return $this->ok(['item' => $this->arr($item->fresh())]);
     }
@@ -47,11 +47,15 @@ class WorkItemController extends Controller
         return $this->ok(['message' => 'Work item removed.']);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $partial = false): array
     {
+        // On update (partial) a Hide/Show toggle sends only is_active, so title and
+        // category must not be required — "sometimes" validates only when sent.
+        $req = $partial ? 'sometimes' : 'required';
+
         return $request->validate([
-            'title' => ['required', 'string', 'max:200'],
-            'category' => ['required', 'string', 'max:80'],
+            'title' => [$req, 'string', 'max:200'],
+            'category' => [$req, 'string', 'max:80'],
             'image_url' => ['nullable', 'string', 'max:1000'],
             'link' => ['nullable', 'string', 'max:500'],
             'description' => ['nullable', 'string', 'max:2000'],
