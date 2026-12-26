@@ -219,7 +219,7 @@ php artisan jwt:secret
 php artisan migrate --force
 php artisan db:seed --class=Database\\Seeders\\PlanSeeder --force
 php artisan db:seed --class=Database\\Seeders\\RolePermissionSeeder --force
-php artisan db:seed --class=Database\\Seeders\\SuperAdminSeeder --force   # admin@example.com / password (change in .env first)
+php artisan db:seed --class=Database\\Seeders\\SuperAdminSeeder --force   # set SUPER_ADMIN_EMAIL + a STRONG SUPER_ADMIN_PASSWORD in .env FIRST (seeding refuses a blank/weak password in production)
 php artisan storage:link
 php artisan config:cache && php artisan route:cache
 ```
@@ -272,7 +272,7 @@ hPanel → **Advanced → Cron Jobs**, every minute:
 ## 7. Verify
 - `https://eydia.ai/api/v1/health` → `{"success":true,...}`
 - `https://eydia.ai/` → the landing page loads
-- Log in with the super admin (`admin@example.com` / the `SUPER_ADMIN_PASSWORD` you set).
+- Log in with the super admin (the `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` you set in `.env`).
 
 ---
 
