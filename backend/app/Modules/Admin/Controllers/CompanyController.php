@@ -246,8 +246,13 @@ class CompanyController extends Controller
         $this->ensureSuperAdmin($request);
         $tenant = $this->findTenant($uuid);
 
-        $owner = User::where('tenant_id', $tenant->id)->orderBy('id')->first();
-        abort_if($owner === null, 404, 'This company has no owner account to view as.');
+        // Pick an ACTIVE owner: a suspended/disabled user's token would be refused
+        // by the EnsureActiveUser middleware, so "View as admin" must not hand one back.
+        $owner = User::where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->first();
+        abort_if($owner === null, 404, 'This company has no active owner account to view as.');
 
         $token = auth('api')->login($owner);
 
