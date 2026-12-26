@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
@@ -18,7 +19,8 @@ class RegisterRequest extends FormRequest
             'company_name' => ['required', 'string', 'max:255'],
             'name'         => ['required', 'string', 'max:255'],
             // Global uniqueness at signup keeps one email → one owner account simple.
-            'email'        => ['required', 'email', 'max:255', 'unique:users,email'],
+            // Ignore soft-deleted accounts so a returning (deleted) user can sign up again.
+            'email'        => ['required', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'password'     => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'phone'        => ['nullable', 'string', 'max:32'],
             // Marketing page this signup entered from (HOME / GBP / WHATSAPP);

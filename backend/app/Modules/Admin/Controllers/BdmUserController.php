@@ -31,7 +31,7 @@ class BdmUserController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
@@ -56,7 +56,7 @@ class BdmUserController extends Controller
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
-            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'status' => ['sometimes', Rule::in(['active', 'disabled'])],
             'password' => ['sometimes', 'nullable', 'string', 'min:8'],

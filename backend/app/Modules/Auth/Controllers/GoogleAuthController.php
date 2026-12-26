@@ -175,7 +175,9 @@ class GoogleAuthController extends Controller
         $email = $profile['email'];
         $name = $profile['name'] ?? Str::before($email, '@');
 
-        $user = User::withoutGlobalScopes()->where('email', $email)->first();
+        // Ignore soft-deleted accounts so a returning (deleted) user gets a fresh
+        // workspace instead of re-opening their old, inaccessible account.
+        $user = User::withoutGlobalScopes()->whereNull('deleted_at')->where('email', $email)->first();
 
         if ($user) {
             $user->forceFill([

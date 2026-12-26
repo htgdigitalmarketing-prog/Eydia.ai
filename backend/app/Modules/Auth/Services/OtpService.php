@@ -46,7 +46,7 @@ class OtpService
             throw ValidationException::withMessages(['phone' => ['Please wait a few seconds before requesting another code.']]);
         }
 
-        $user = $this->findUserByPhone($phone);
+        $user = $this->findMatchingUsers($phone)->first();
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
         LoginOtp::create([
@@ -74,6 +74,8 @@ class OtpService
      * Verify a code. Returns the matching User on success, or a reason string:
      *   'invalid'    — no live code, too many attempts, or wrong code
      *   'no_account' — the code was right but no user has this number
+     *   'ambiguous'  — several active accounts share this number and none is the
+     *                  single phone-verified one, so we refuse rather than guess
      */
     public function verify(string $rawPhone, string $code, bool $allowRegister = false, ?string $source = null): User|string
     {
@@ -97,9 +99,12 @@ class OtpService
 
         $otp->update(['consumed_at' => now()]);
 
-        $user = $this->findUserByPhone($phone);
-        if ($user) {
-            return $user;
+        $resolved = $this->resolveAccount($phone);
+        if ($resolved === 'ambiguous') {
+            return 'ambiguous';
+        }
+        if ($resolved instanceof User) {
+            return $resolved; // may be suspended/disabled — the login step then refuses it
         }
 
         // Registration-by-OTP: provision a minimal workspace for this number; the
@@ -128,6 +133,18 @@ class OtpService
         ));
     }
 
+    /** Is this phone already used by another ACTIVE, non-deleted account (last-10-digit match)? */
+    public function phoneTakenByAnother(string $rawPhone, int $exceptUserId): bool
+    {
+        $phone = $this->normalize($rawPhone);
+        if (strlen($phone) < 10) {
+            return false;
+        }
+
+        return $this->findMatchingUsers($phone)
+            ->contains(fn (User $u) => $u->id !== $exceptUserId && $u->isActive());
+    }
+
     /** Digits only; keeps the trailing 10 (local number) as the match key. */
     private function normalize(string $phone): string
     {
@@ -136,17 +153,25 @@ class OtpService
         return strlen($digits) > 10 ? substr($digits, -10) : $digits;
     }
 
-    /** The user whose phone ends with these digits (any status; the login flow blocks non-active ones). */
-    private function findUserByPhone(string $phone): ?User
+    /**
+     * All NON-DELETED users whose phone ends with these digits (newest login first).
+     * Soft-deleted accounts are excluded, so a returning (deleted) user is treated as
+     * a brand-new signup rather than re-opening the old, inaccessible account.
+     *
+     * @return \Illuminate\Support\Collection<int,User>
+     */
+    private function findMatchingUsers(string $phone): \Illuminate\Support\Collection
     {
         if ($phone === '') {
-            return null;
+            return collect();
         }
 
         // Match suspended/disabled users too, so OTP sign-in REFUSES them (in
         // AuthService::loginViaUser) instead of silently creating a new account.
         $base = User::withoutGlobalScopes()
-            ->whereNotNull('phone');
+            ->whereNull('deleted_at')
+            ->whereNotNull('phone')
+            ->orderByDesc('last_login_at');
 
         // MySQL/MariaDB: strip the common separators with nested REPLACE (works on
         // every version — no REGEXP_REPLACE, which needs MySQL 8+) and compare the
@@ -154,15 +179,35 @@ class OtpService
         if (DB::connection()->getDriverName() === 'mysql') {
             $stripped = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone,''),'+',''),' ',''),'-',''),'(',''),')','')";
 
-            return (clone $base)
-                ->whereRaw("RIGHT($stripped, 10) = ?", [$phone])
-                ->orderByDesc('last_login_at')
-                ->first();
+            return (clone $base)->whereRaw("RIGHT($stripped, 10) = ?", [$phone])->get();
         }
 
-        return (clone $base)
-            ->orderByDesc('last_login_at')
-            ->get()
-            ->first(fn (User $u) => substr(preg_replace('/\D+/', '', (string) $u->phone), -10) === $phone);
+        return (clone $base)->get()
+            ->filter(fn (User $u) => substr(preg_replace('/\D+/', '', (string) $u->phone), -10) === $phone)
+            ->values();
+    }
+
+    /**
+     * Decide which account an OTP for this number signs into:
+     *   - no match        → null (caller may register a new account)
+     *   - exactly one     → that account (even if suspended; login then refuses it)
+     *   - several matches → the single ACTIVE + phone-verified account, else 'ambiguous'
+     *     so we never silently open the wrong account.
+     */
+    private function resolveAccount(string $phone): User|string|null
+    {
+        $matches = $this->findMatchingUsers($phone);
+        if ($matches->isEmpty()) {
+            return null;
+        }
+        if ($matches->count() === 1) {
+            return $matches->first();
+        }
+
+        $verified = $matches
+            ->filter(fn (User $u) => $u->isActive() && $u->phone_verified_at !== null)
+            ->values();
+
+        return $verified->count() === 1 ? $verified->first() : 'ambiguous';
     }
 }

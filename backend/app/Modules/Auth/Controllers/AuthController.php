@@ -14,6 +14,7 @@ use App\Modules\Auth\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -65,11 +66,18 @@ class AuthController extends Controller
         if ($result === 'no_account') {
             return $this->fail('This mobile number is not linked to any account. Save it on your profile (or sign in with email), then try again.', [], 422);
         }
+        if ($result === 'ambiguous') {
+            return $this->fail('This number is linked to more than one account. Please sign in with email or Google instead.', [], 422);
+        }
         if (! ($result instanceof \App\Models\User)) {
             return $this->fail('That code is invalid or has expired. Please try again.', [], 422);
         }
 
-        return $this->ok($this->authPayload($this->auth->loginViaUser($result)));
+        // Successful OTP proves ownership of this number → log in, then mark verified.
+        $payload = $this->auth->loginViaUser($result);
+        $result->forceFill(['phone_verified_at' => now()])->saveQuietly();
+
+        return $this->ok($this->authPayload($payload));
     }
 
     public function register(RegisterRequest $request): JsonResponse
@@ -130,7 +138,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
-            'email' => ['sometimes', 'email', 'max:255', 'unique:users,email,' . $request->user()->id],
+            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($request->user()->id)->whereNull('deleted_at')],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'address' => ['sometimes', 'nullable', 'string', 'max:1000'],
             // Rename the workspace/company (used by OTP-registered "My Workspace").
@@ -140,6 +148,23 @@ class AuthController extends Controller
         ]);
 
         $user = $request->user();
+
+        // Phone: reject a number already used by another ACTIVE account (so OTP can
+        // never open the wrong account), and clear the verified flag when it changes.
+        if (array_key_exists('phone', $data)) {
+            $new = (string) ($data['phone'] ?? '');
+            if ($new !== '' && $this->otp->phoneTakenByAnother($new, $user->id)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'phone' => ['This mobile number is already used by another account.'],
+                ]);
+            }
+
+            $newDigits = substr(preg_replace('/\D+/', '', $new), -10);
+            $oldDigits = substr(preg_replace('/\D+/', '', (string) $user->phone), -10);
+            if ($newDigits !== $oldDigits) {
+                $user->phone_verified_at = null; // number changed → must re-verify by OTP (saved by update() below)
+            }
+        }
 
         // company_name lives on the tenant, not the user.
         if (array_key_exists('company_name', $data)) {

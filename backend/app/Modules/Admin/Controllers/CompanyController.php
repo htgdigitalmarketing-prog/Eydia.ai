@@ -270,7 +270,7 @@ class CompanyController extends Controller
         $data = $request->validate([
             'company_name' => ['required', 'string', 'max:255'],
             'owner_name' => ['required', 'string', 'max:255'],
-            'owner_email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'owner_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:32'],
             'plan_id' => ['nullable', 'string', 'exists:plans,uuid'],
@@ -324,7 +324,7 @@ class CompanyController extends Controller
         $data = $request->validate([
             'company_name' => ['sometimes', 'required', 'string', 'max:255'],
             'owner_name' => ['sometimes', 'required', 'string', 'max:255'],
-            'owner_email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($owner?->id)],
+            'owner_email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($owner?->id)->whereNull('deleted_at')],
             'phone' => ['nullable', 'string', 'max:32'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
