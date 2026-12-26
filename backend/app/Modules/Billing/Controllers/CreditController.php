@@ -91,8 +91,21 @@ class CreditController extends Controller
         }
 
         $pack = CreditPack::where('uuid', $data['pack_id'])->firstOrFail();
+        $tenantId = $request->user()->tenant_id;
+        $g = Gst::inclusivePaise((float) $pack->price, (int) $pack->gst_rate);
+
+        // The client can send any pack_id after paying — make sure the order it paid
+        // was created for THIS tenant and for exactly this pack's amount.
+        if ($err = app(\App\Modules\Billing\Services\PaymentGuard::class)->orderMismatch($data['razorpay_order_id'], $g['total'], $tenantId)) {
+            return $this->fail($err, [], 422);
+        }
+        // One payment can be redeemed once only (shared with plan purchases).
+        if (! \App\Models\ProcessedPayment::claim($data['razorpay_payment_id'], 'credits', $pack->uuid, $tenantId, $g['total'])) {
+            return $this->fail('This payment has already been used.', [], 422);
+        }
+
         $wallet = $this->credits->add(
-            $request->user()->tenant_id,
+            $tenantId,
             $pack->credits,
             'purchase',
             "Bought {$pack->name} ({$pack->credits} credits)",

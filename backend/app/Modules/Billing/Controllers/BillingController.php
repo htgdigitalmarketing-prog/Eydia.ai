@@ -309,6 +309,12 @@ class BillingController extends Controller
 
         $plan = Plan::where('uuid', $data['plan_id'])->where('is_active', true)->firstOrFail();
         [$base, $rate, $tax, $total] = $this->amounts($plan, $cycle, $data['coupon'] ?? null);
+
+        // One payment can be redeemed once only (shared with plan + credit purchases).
+        if (! \App\Models\ProcessedPayment::claim($data['razorpay_payment_id'], 'autopay', $plan->uuid, $request->user()->tenant_id, $total)) {
+            return $this->fail('This payment has already been used.', [], 422);
+        }
+
         $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
 
         $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle, [
@@ -352,10 +358,22 @@ class BillingController extends Controller
 
         Log::info('billing.verify: signature valid, applying plan', ['payment_id' => $data['razorpay_payment_id'], 'tenant' => $request->user()->tenant_id]);
 
+        $tenantId = $request->user()->tenant_id;
         $plan = Plan::where('uuid', $data['plan_id'])->where('is_active', true)->firstOrFail();
         [$base, $rate, $tax, $total] = $this->amounts($plan, $cycle, $data['coupon'] ?? null);
+
+        // The client can send any plan_id after paying — make sure the order it paid
+        // was created for THIS tenant and for exactly this amount.
+        if ($err = app(\App\Modules\Billing\Services\PaymentGuard::class)->orderMismatch($data['razorpay_order_id'], $total, $tenantId)) {
+            return $this->fail($err, [], 422);
+        }
+        // One payment can be redeemed once only (shared with credit top-ups).
+        if (! \App\Models\ProcessedPayment::claim($data['razorpay_payment_id'], 'plan', $plan->uuid, $tenantId, $total)) {
+            return $this->fail('This payment has already been used.', [], 422);
+        }
+
         $this->redeemCouponIfAny($data['coupon'] ?? null, $plan, $cycle);
-        $subscription = $this->applyPlan($plan, $request->user()->tenant_id, $cycle);
+        $subscription = $this->applyPlan($plan, $tenantId, $cycle);
         $invoice = $this->generateInvoice($subscription, $plan, $data['billing'], $base, $rate, $tax, $total, 'paid', $data['razorpay_payment_id'], $cycle);
 
         Log::info('billing.verify: plan activated', ['plan' => $plan->name, 'subscription_id' => $subscription->id]);
