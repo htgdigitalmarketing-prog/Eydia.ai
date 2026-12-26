@@ -296,6 +296,8 @@ export const api = {
       if (params?.search) qs.set("search", params.search);
       if (params?.page) qs.set("page", String(params.page));
       if (params?.per_page) qs.set("per_page", String(params.per_page));
+      // Web inbox keeps hot leads on top (backend defaults to newest-first for the app).
+      qs.set("sort", "hot");
       const q = qs.toString();
       return request<{ conversations: Conversation[]; meta: { current_page: number; last_page: number; total: number; account_block?: WhatsAppAccountBlock | null } }>(
         `/whatsapp/conversations${q ? `?${q}` : ""}`, { token }

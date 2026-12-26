@@ -61,10 +61,15 @@ class InboxController extends Controller
     {
         $this->authorize('conversations.view');
 
-        $query = Conversation::with(['contact', 'phoneNumber', 'assignedAgent'])
-            // AI-selected hot leads first (highest priority score on top), then newest chats.
-            ->orderByRaw('(SELECT ' . Contact::hotPrioritySql('hc') . ' FROM contacts hc WHERE hc.id = conversations.contact_id LIMIT 1) DESC')
-            ->orderByDesc('last_message_at');
+        $query = Conversation::with(['contact', 'phoneNumber', 'assignedAgent']);
+
+        // Default: newest chats first, so a brand-new message is never buried behind a
+        // long Hot List. Callers that want hot leads on top (the web inbox) pass
+        // ?sort=hot; is_hot stays in every response either way.
+        if ($request->query('sort') === 'hot') {
+            $query->orderByRaw('(SELECT ' . Contact::hotPrioritySql('hc') . ' FROM contacts hc WHERE hc.id = conversations.contact_id LIMIT 1) DESC');
+        }
+        $query->orderByDesc('last_message_at');
 
         if ($this->seesOnlyAssigned()) {
             $query->where('assigned_agent_id', auth()->id());
