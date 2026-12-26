@@ -452,7 +452,11 @@ class CompanyController extends Controller
         $this->ensureSuperAdmin($request);
 
         $tenant = $this->findTenant($uuid);
+        $tenantId = $tenant->id;
         $tenant->delete();
+
+        // Deleting the whole company must also stop its Razorpay autopay (bg retries).
+        \App\Jobs\CancelTenantAutopay::dispatch($tenantId);
 
         return $this->ok(['message' => 'Company deleted.']);
     }

@@ -117,6 +117,8 @@ class MobileAuthController extends Controller
         if (! $othersLeft && $tenantId) {
             Tenant::withoutGlobalScopes()->where('id', $tenantId)->update(['status' => 'deleted']);
             Tenant::withoutGlobalScopes()->where('id', $tenantId)->delete();
+            // Stop autopay so Razorpay no longer charges the customer (retries in bg).
+            \App\Jobs\CancelTenantAutopay::dispatch($tenantId);
         }
 
         return $this->ok(['message' => 'Your account has been deleted. Invoices are retained as required by law.']);
