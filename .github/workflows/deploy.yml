@@ -102,8 +102,16 @@ jobs:
         run: |
           if [ -n "$DEPLOY_URL" ]; then
             echo "Calling deploy hook…"
-            curl -fsS --max-time 180 "$DEPLOY_URL" -H "X-Deploy-Key: $DEPLOY_KEY" && echo "" || \
-              echo "Deploy hook failed — check DEPLOY_URL / DEPLOY_KEY, or run migrations manually."
+            # -f makes curl exit non-zero on any HTTP >=400 (the hook returns 500 when
+            # migrations/seeders fail), so a broken deploy fails the workflow instead
+            # of passing silently and leaving the live app on a stale schema.
+            if curl -fsS --max-time 180 "$DEPLOY_URL" -H "X-Deploy-Key: $DEPLOY_KEY"; then
+              echo ""
+              echo "Deploy hook OK."
+            else
+              echo "::error::Deploy hook failed — migrations/seeders did not complete. Check DEPLOY_URL / DEPLOY_KEY, or run migrations manually."
+              exit 1
+            fi
           else
             echo "DEPLOY_URL not set — skipping remote migrate (set it to automate DB changes)."
           fi

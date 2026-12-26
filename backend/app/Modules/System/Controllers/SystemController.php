@@ -30,6 +30,7 @@ class SystemController extends Controller
         }
 
         $output = [];
+        $errors = []; // critical steps that failed → the hook returns 500 (so CI fails)
 
         // Self-heal the two keys whose absence 500s the whole app: without APP_KEY
         // encryption/sessions fail, and without JWT_SECRET every LOGIN returns 500.
@@ -52,10 +53,16 @@ class SystemController extends Controller
         foreach (['optimize:clear', 'migrate'] as $command) {
             $params = $command === 'migrate' ? ['--force' => true] : [];
             try {
-                Artisan::call($command, $params);
+                $code = Artisan::call($command, $params);
                 $output[$command] = trim(Artisan::output());
+                // A non-zero exit (e.g. a migration that failed) is critical: without
+                // it the schema is stale and endpoints like OTP login 500. Surface it.
+                if ($code !== 0) {
+                    $errors[] = $command;
+                }
             } catch (\Throwable $e) {
                 $output[$command] = 'ERROR: ' . $e->getMessage();
+                $errors[] = $command;
             }
         }
 
@@ -77,10 +84,14 @@ class SystemController extends Controller
         }
         foreach ($seeders as $seeder) {
             try {
-                Artisan::call('db:seed', ['--class' => $seeder, '--force' => true]);
+                $code = Artisan::call('db:seed', ['--class' => $seeder, '--force' => true]);
                 $output['seed:' . class_basename($seeder)] = trim(Artisan::output()) ?: 'done';
+                if ($code !== 0) {
+                    $errors[] = 'seed:' . class_basename($seeder);
+                }
             } catch (\Throwable $e) {
                 $output['seed:' . class_basename($seeder)] = 'ERROR: ' . $e->getMessage();
+                $errors[] = 'seed:' . class_basename($seeder);
             }
         }
 
@@ -101,6 +112,17 @@ class SystemController extends Controller
             } catch (\Throwable $e) {
                 $output[$command] = 'ERROR: ' . $e->getMessage();
             }
+        }
+
+        // If any CRITICAL step failed (migrations or a bootstrap seeder), return a
+        // non-2xx so the GitHub deploy step's `curl -f` fails and the workflow goes
+        // red instead of silently "succeeding" with a half-applied deploy.
+        if ($errors !== []) {
+            return $this->fail(
+                'Deploy hook failed on: ' . implode(', ', $errors) . '. The schema/seed may be incomplete.',
+                ['output' => $output, 'failed' => $errors],
+                500,
+            );
         }
 
         return $this->ok([
