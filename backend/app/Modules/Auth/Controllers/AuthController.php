@@ -153,16 +153,18 @@ class AuthController extends Controller
         // never open the wrong account), and clear the verified flag when it changes.
         if (array_key_exists('phone', $data)) {
             $new = (string) ($data['phone'] ?? '');
-            if ($new !== '' && $this->otp->phoneTakenByAnother($new, $user->id)) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'phone' => ['This mobile number is already used by another account.'],
-                ]);
-            }
-
             $newDigits = substr(preg_replace('/\D+/', '', $new), -10);
             $oldDigits = substr(preg_replace('/\D+/', '', (string) $user->phone), -10);
+
+            // Only when the number ACTUALLY changes: the app resends the current phone
+            // on every save (e.g. a name-only edit), which must not trip the check.
             if ($newDigits !== $oldDigits) {
-                $user->phone_verified_at = null; // number changed → must re-verify by OTP (saved by update() below)
+                if ($new !== '' && $this->otp->phoneTakenByAnother($new, $user->id)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'phone' => ['This mobile number is already used by another account.'],
+                    ]);
+                }
+                $user->phone_verified_at = null; // changed → must re-verify by OTP (saved by update() below)
             }
         }
 

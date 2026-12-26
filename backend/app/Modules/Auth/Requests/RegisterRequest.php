@@ -28,4 +28,16 @@ class RegisterRequest extends FormRequest
             'source'       => ['sometimes', 'nullable', 'string', 'max:16'],
         ];
     }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            // A number already in use by an ACTIVE account cannot start a second
+            // signup (otherwise OTP later can't tell the accounts apart).
+            $phone = (string) $this->input('phone', '');
+            if ($phone !== '' && app(\App\Modules\Auth\Services\OtpService::class)->phoneTakenByAnother($phone, 0)) {
+                $validator->errors()->add('phone', 'This mobile number is already used by another account.');
+            }
+        });
+    }
 }

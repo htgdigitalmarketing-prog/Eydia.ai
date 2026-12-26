@@ -204,9 +204,19 @@ class OtpService
             return $matches->first();
         }
 
-        $verified = $matches
-            ->filter(fn (User $u) => $u->isActive() && $u->phone_verified_at !== null)
-            ->values();
+        // Only one ACTIVE account on this number (the rest suspended/disabled) → use
+        // it; the inactive ones can never log in anyway.
+        $active = $matches->filter(fn (User $u) => $u->isActive())->values();
+        if ($active->count() === 1) {
+            return $active->first();
+        }
+        if ($active->isEmpty()) {
+            return $matches->first(); // none active → login step will refuse it
+        }
+
+        // Several active accounts share the number → use the single phone-verified
+        // one, else refuse rather than guess.
+        $verified = $active->filter(fn (User $u) => $u->phone_verified_at !== null)->values();
 
         return $verified->count() === 1 ? $verified->first() : 'ambiguous';
     }
