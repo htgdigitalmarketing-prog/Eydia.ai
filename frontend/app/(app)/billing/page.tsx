@@ -468,9 +468,15 @@ export default function BillingPage() {
           <div className="panel">
             <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 0 }}>
-              <h2 style={{ margin: 0 }}>
+              <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 Plans
-                {isScoped && <span className="muted" style={{ fontSize: 13, fontWeight: 500, marginLeft: 8 }}>· {productCtx === "gbp" ? "Google Business Profile" : "WhatsApp"}</span>}
+                {isScoped && <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>· {productCtx === "gbp" ? "Google Business Profile" : "WhatsApp"}</span>}
+                {/* Launch-offer countdown attached to the main plans section. */}
+                {offer?.active && offer.ends_at && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "linear-gradient(135deg, #f59e0b, #ef4444)", color: "#fff", borderRadius: 999, padding: "4px 12px", fontSize: 12.5, fontWeight: 800 }}>
+                    ⚡ {offer.label || "LAUNCH OFFER"} · <Countdown endsAt={offer.ends_at} />
+                  </span>
+                )}
               </h2>
               {isScoped && (
                 <button

@@ -1488,6 +1488,8 @@ export type AdminPayment = {
   number: string;
   company: string;
   customer: string | null;
+  customer_email?: string | null;
+  months?: number | null; // plan duration purchased (null = unknown)
   plan: string | null;
   status: string;
   gateway: string;

@@ -386,22 +386,33 @@ class CompanyController extends Controller
 
         $names = Tenant::query()->pluck('company_name', 'id');
         $altNames = Tenant::query()->pluck('name', 'id');
+        // Owner email per tenant — used as a fallback when an invoice has no
+        // billing email in its meta (e.g. free activations / older invoices).
+        $ownerEmails = \App\Models\User::query()->whereNotNull('tenant_id')
+            ->orderBy('id')->get(['tenant_id', 'email'])
+            ->groupBy('tenant_id')->map(fn ($g) => $g->first()->email);
 
         $paid = $invoices->where('status', 'paid');
 
         return $this->ok([
-            'payments' => $invoices->map(fn ($inv) => [
+            'payments' => $invoices->map(function ($inv) use ($names, $altNames, $ownerEmails) {
+                $months = (int) data_get($inv->meta, 'billing_months', 0);
+
+                return [
                 'id' => $inv->uuid,
                 'number' => $inv->number,
                 'company' => $names[$inv->tenant_id] ?? $altNames[$inv->tenant_id] ?? ('Company #' . $inv->tenant_id),
                 'customer' => data_get($inv->meta, 'customer.name'),
+                'customer_email' => data_get($inv->meta, 'customer.email') ?: ($ownerEmails[$inv->tenant_id] ?? null),
+                'months' => $months > 0 ? $months : null, // plan duration in months (null = unknown)
                 'plan' => data_get($inv->meta, 'plan_name'),
                 'status' => $inv->status,
                 'gateway' => $inv->gateway,
                 'payment_id' => $inv->gateway_invoice_id,
                 'total' => $this->money($inv->total_minor, $inv->currency),
                 'issued_at' => $inv->issued_at?->toIso8601String(),
-            ])->values(),
+                ];
+            })->values(),
             'stats' => [
                 'count' => $invoices->count(),
                 'paid' => $paid->count(),

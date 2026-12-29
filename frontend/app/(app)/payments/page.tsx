@@ -48,7 +48,7 @@ export default function PaymentsPage() {
   }
 
   const filtered = q.trim()
-    ? payments.filter((p) => `${p.company} ${p.customer ?? ""} ${p.plan ?? ""} ${p.number} ${p.payment_id ?? ""}`.toLowerCase().includes(q.toLowerCase()))
+    ? payments.filter((p) => `${p.company} ${p.customer ?? ""} ${p.customer_email ?? ""} ${p.plan ?? ""} ${p.number} ${p.payment_id ?? ""}`.toLowerCase().includes(q.toLowerCase()))
     : payments;
 
   const badge = (s: string) => {
@@ -90,6 +90,7 @@ export default function PaymentsPage() {
                 <th style={{ padding: "12px 14px" }}>Date</th>
                 <th style={{ padding: "12px 14px" }}>Company</th>
                 <th style={{ padding: "12px 14px" }}>Plan</th>
+                <th style={{ padding: "12px 14px" }}>Duration</th>
                 <th style={{ padding: "12px 14px" }}>Amount</th>
                 <th style={{ padding: "12px 14px" }}>Status</th>
                 <th style={{ padding: "12px 14px" }}>Gateway</th>
@@ -98,7 +99,7 @@ export default function PaymentsPage() {
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={7} style={{ padding: "24px 14px", textAlign: "center" }}><span className="muted">No matching payments.</span></td></tr>
+                <tr><td colSpan={8} style={{ padding: "24px 14px", textAlign: "center" }}><span className="muted">No matching payments.</span></td></tr>
               )}
               {filtered.map((p) => (
                 <tr key={p.id} style={{ borderBottom: "1px solid #f4f6f7" }}>
@@ -106,8 +107,10 @@ export default function PaymentsPage() {
                   <td style={{ padding: "12px 14px" }}>
                     <div style={{ fontWeight: 600, fontSize: 13.5 }}>{p.company}</div>
                     {p.customer && <div className="muted" style={{ fontSize: 12 }}>{p.customer}</div>}
+                    {p.customer_email && <div className="muted" style={{ fontSize: 11.5 }}>{p.customer_email}</div>}
                   </td>
                   <td style={{ padding: "12px 14px", fontSize: 13 }}>{p.plan ?? "—"}</td>
+                  <td style={{ padding: "12px 14px", fontSize: 13 }}>{p.months ? `${p.months} ${p.months === 1 ? "month" : "months"}` : "—"}</td>
                   <td style={{ padding: "12px 14px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{p.total}</td>
                   <td style={{ padding: "12px 14px" }}>{badge(p.status)}</td>
                   <td style={{ padding: "12px 14px", fontSize: 13, textTransform: "capitalize" }}>{p.gateway}</td>

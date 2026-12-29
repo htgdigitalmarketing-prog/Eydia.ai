@@ -132,6 +132,56 @@ class CompanyPlanTest extends TestCase
             ->assertJsonValidationErrors('plan_id');
     }
 
+    public function test_payments_list_includes_customer_email_and_duration(): void
+    {
+        $tenant = $this->tenantWithPlan();
+        \App\Models\Invoice::create([
+            'tenant_id' => $tenant->id,
+            'number' => 'INV-TEST-1',
+            'status' => 'paid',
+            'subtotal_minor' => 100000,
+            'tax_minor' => 18000,
+            'total_minor' => 118000,
+            'currency' => 'INR',
+            'gateway' => 'razorpay',
+            'gateway_invoice_id' => 'pay_test123',
+            'meta' => [
+                'customer' => ['name' => 'Jane Owner', 'email' => 'jane@acme.test'],
+                'plan_name' => 'Growth',
+                'billing_months' => 6,
+            ],
+            'issued_at' => now(),
+        ]);
+
+        $row = collect($this->actingAs($this->superAdmin(), 'api')->getJson('/api/v1/admin/payments')->json('data.payments'))
+            ->firstWhere('number', 'INV-TEST-1');
+
+        $this->assertNotNull($row);
+        $this->assertSame('jane@acme.test', $row['customer_email']);
+        $this->assertSame(6, $row['months']);
+    }
+
+    public function test_payments_list_falls_back_to_owner_email_when_meta_has_none(): void
+    {
+        $tenant = $this->tenantWithPlan();
+        $owner = User::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->first();
+        \App\Models\Invoice::create([
+            'tenant_id' => $tenant->id,
+            'number' => 'INV-TEST-2',
+            'status' => 'paid',
+            'subtotal_minor' => 0, 'tax_minor' => 0, 'total_minor' => 0,
+            'currency' => 'INR', 'gateway' => 'none',
+            'meta' => ['plan_name' => 'Starter'], // no customer email, no months
+            'issued_at' => now(),
+        ]);
+
+        $row = collect($this->actingAs($this->superAdmin(), 'api')->getJson('/api/v1/admin/payments')->json('data.payments'))
+            ->firstWhere('number', 'INV-TEST-2');
+
+        $this->assertSame($owner->email, $row['customer_email']);
+        $this->assertNull($row['months']);
+    }
+
     public function test_super_admin_can_impersonate_a_company_owner(): void
     {
         $tenant = $this->tenantWithPlan();

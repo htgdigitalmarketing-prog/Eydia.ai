@@ -147,6 +147,13 @@ export default function PricingAdminPage() {
               onChange={(e) => setSetting("offer_ends_at", e.target.value ? new Date(e.target.value).toISOString() : null)} />
           </div>
         </div>
+        {/* The countdown only shows on the pricing/billing pages while the offer is
+            active AND the end date is still in the future. Warn if it won't show. */}
+        {settings.offer_active && (!settings.offer_ends_at || new Date(settings.offer_ends_at).getTime() <= Date.now()) && (
+          <div style={{ marginTop: 12, background: "#fef2f2", color: "#b42318", border: "1px solid #fecaca", borderRadius: 10, padding: "9px 13px", fontSize: 13 }}>
+            ⚠️ The countdown is <strong>hidden</strong> because the end date is {settings.offer_ends_at ? "in the past" : "empty"}. Set a future “Ends at” date and save to make the launch offer &amp; countdown appear for customers.
+          </div>
+        )}
       </div>
 
       {/* Per-location add-on price */}
