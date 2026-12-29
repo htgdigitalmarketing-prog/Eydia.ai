@@ -85,6 +85,43 @@ class CompanyPlanTest extends TestCase
         $this->assertSame($growth->id, $plans->planFor($tenant->id)?->id);
     }
 
+    public function test_assigned_duration_is_returned_in_the_companies_list(): void
+    {
+        $tenant = $this->tenantWithPlan();
+        $growth = Plan::where('slug', 'growth')->first();
+        $admin = $this->superAdmin();
+
+        // Assign the plan for 6 months.
+        $this->actingAs($admin, 'api')
+            ->postJson("/api/v1/admin/companies/{$tenant->uuid}/plan", ['plan_id' => $growth->uuid, 'duration_months' => 6])
+            ->assertOk();
+
+        // The list must report that duration so the admin dropdown pre-selects it
+        // (instead of snapping back to 1 month on refresh).
+        $row = collect($this->actingAs($admin, 'api')->getJson('/api/v1/admin/companies')->json('data.companies'))
+            ->firstWhere('id', $tenant->uuid);
+
+        $this->assertNotNull($row);
+        $this->assertSame(6, $row['plan_months']);
+    }
+
+    public function test_companies_without_a_plan_report_null_duration(): void
+    {
+        $this->tenantWithPlan();
+        $admin = $this->superAdmin();
+        // A brand-new tenant with no subscription.
+        $this->postJson('/api/v1/auth/register', [
+            'company_name' => 'NoPlan Co', 'name' => 'Nobody', 'email' => 'noplan@acme.test',
+            'password' => 'Password123', 'password_confirmation' => 'Password123',
+        ])->assertCreated();
+
+        $row = collect($this->actingAs($admin, 'api')->getJson('/api/v1/admin/companies')->json('data.companies'))
+            ->firstWhere('name', 'NoPlan Co');
+
+        $this->assertNotNull($row);
+        $this->assertNull($row['plan_months']);
+    }
+
     public function test_assigning_an_unknown_plan_is_rejected(): void
     {
         $tenant = $this->tenantWithPlan();

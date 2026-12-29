@@ -40,6 +40,18 @@ class CompanyController extends Controller
                 $owner = \App\Models\User::where('tenant_id', $t->id)->orderBy('id')->first();
                 $plan = $limits->planFor($t->id);
                 $agentLimit = $limits->limit($t->id, 'max_agents');
+                // Current plan duration in months, so the admin's duration dropdown
+                // can pre-select the real value instead of defaulting to 1 month.
+                $planMonths = null;
+                if ($plan) {
+                    $sub = Subscription::withoutGlobalScopes()
+                        ->where('tenant_id', $t->id)->latest('id')->first();
+                    $m = (int) data_get($sub?->meta, 'billing_months', 0);
+                    if ($m <= 0) {
+                        $m = self::CYCLE_MONTHS[$plan->billing_period] ?? ($plan->billing_period === 'yearly' ? 12 : 1);
+                    }
+                    $planMonths = $m > 0 ? $m : null;
+                }
                 $override = $slots->override($t->id); // null = none, -1 = unlimited, else int
                 return [
                     'id' => $t->uuid ?? (string) $t->id,
@@ -50,6 +62,7 @@ class CompanyController extends Controller
                     'owner_email' => $owner?->email,
                     'plan_id' => $plan?->uuid,
                     'plan_name' => $plan?->name,
+                    'plan_months' => $planMonths, // null = no plan; else current duration
                     'agents_used' => $limits->usage($t->id, 'agents'),
                     'agents_limit' => $agentLimit, // null = unlimited
                     // GBP location limit: the super-admin override (null = none set),

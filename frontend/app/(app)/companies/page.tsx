@@ -182,7 +182,10 @@ export default function CompaniesPage() {
   }
   // Super admin picks the plan DURATION per company (default 1 month). Changing
   // it re-assigns the current plan for that duration.
-  function durationFor(c: Company): number { return durations[c.id] ?? 1; }
+  // Prefer a duration the admin just picked this session; otherwise show the
+  // company's ACTUAL current plan duration from the server (fixes the dropdown
+  // snapping back to "1 month" after a refresh), defaulting to 1 only if none.
+  function durationFor(c: Company): number { return durations[c.id] ?? c.plan_months ?? 1; }
   function changeDuration(c: Company, months: number) {
     setDurations((d) => ({ ...d, [c.id]: months }));
     if (c.plan_id) changePlan(c, c.plan_id, months);
@@ -406,6 +409,11 @@ export default function CompaniesPage() {
                         <option value={3}>3 months</option>
                         <option value={6}>6 months</option>
                         <option value={12}>12 months</option>
+                        {/* Keep a non-standard current duration (e.g. 4) selectable so it
+                            doesn't silently display as "1 month". */}
+                        {![1, 3, 6, 12].includes(durationFor(c)) && (
+                          <option value={durationFor(c)}>{durationFor(c)} months</option>
+                        )}
                       </select>
                     </div>
                     {/* Custom GBP location limit (overrides the plan). */}

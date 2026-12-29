@@ -1465,6 +1465,7 @@ export type Company = {
   owner_email: string | null;
   plan_id?: string | null;
   plan_name?: string | null;
+  plan_months?: number | null; // current plan duration in months (null = no plan)
   agents_used?: number;
   agents_limit?: number | null; // null = unlimited
   location_limit_override?: number | null; // null = none set, -1 = unlimited, else int
