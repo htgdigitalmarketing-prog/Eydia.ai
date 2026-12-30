@@ -34,6 +34,7 @@ function loadRazorpay(): Promise<boolean> {
 const TABS = [
   { k: "overview", label: "Overview", icon: "📊" },
   { k: "reviews", label: "Reviews", icon: "⭐" },
+  { k: "feedback", label: "Private Feedback", icon: "📥" },
   { k: "content", label: "Posts & Photos", icon: "📝" },
   { k: "website", label: "Website", icon: "🌐" },
   { k: "insights", label: "Insights", icon: "📈" },
@@ -162,6 +163,7 @@ function GbpDashboard() {
 
           {tab === "overview" && <OverviewTab overview={overview} busy={busy} syncStatus={syncStatus} onSync={sync} onGoTab={setTab} onReload={loadOverview} onSelectActive={selectActive} />}
           {tab === "reviews" && <ReviewsTab overview={overview} activeLoc={activeLoc} />}
+          {tab === "feedback" && <PrivateFeedbackTab overview={overview} activeLoc={activeLoc} />}
           {tab === "content" && <PostsPhotosTab locations={locations} activeLoc={activeLoc} />}
           {tab === "website" && <WebsiteTab hasLocations={locations.length > 0} activeLoc={activeLoc} />}
           {tab === "insights" && <InsightsTab locations={locations} activeLoc={activeLoc} />}
@@ -993,10 +995,61 @@ function QuickAction({ icon, grad, title, sub, onClick }: { icon: string; grad: 
   );
 }
 
+/* ---------------- Private Feedback (1–3★ from QR) ---------------- */
+function PrivateFeedbackTab({ overview, activeLoc }: { overview: GbpOverview | null; activeLoc: string | null }) {
+  const [feedback, setFeedback] = useState<GbpPrivateFeedbackItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const loc = activeLoc ?? overview?.active_location?.id;
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+    setLoading(true);
+    api.gbp.privateFeedback(token, loc ?? undefined)
+      .then((res) => setFeedback(res.feedback))
+      .catch(() => { /* non-critical */ })
+      .finally(() => setLoading(false));
+  }, [loc]);
+
+  return (
+    <div className="panel" style={{ borderLeft: "4px solid #f59e0b" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <h3 style={{ margin: 0, fontSize: 17 }}>📥 Private Feedback (1–3★)</h3>
+        <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 999, padding: "2px 10px", fontSize: 11.5, fontWeight: 700 }}>{feedback.length}</span>
+      </div>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+        Low ratings (1, 2 or 3★) from your QR Review Assistant land here. They are kept <strong>private</strong> for you and are <strong>not</strong> posted on Google — reach out to the customer and make it right.
+      </p>
+      {loading ? (
+        <div style={{ padding: "18px 0", textAlign: "center", color: "var(--muted,#8a93a6)", fontSize: 13 }}>Loading…</div>
+      ) : feedback.length === 0 ? (
+        <div style={{ border: "1px dashed var(--border)", borderRadius: 12, padding: "20px 14px", textAlign: "center", color: "var(--muted,#8a93a6)", fontSize: 13 }}>
+          No private feedback yet. When a customer rates 1, 2 or 3 stars on your QR review page, it will show up here (and not on Google).
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
+          {feedback.map((f) => (
+            <div key={f.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "12px 14px", background: "var(--card,#fff)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span style={{ color: "#f5b301", fontSize: 16, letterSpacing: 1 }}>
+                  {"★".repeat(f.rating)}<span style={{ color: "#d8dbe6" }}>{"★".repeat(5 - f.rating)}</span>
+                </span>
+                <span className="muted" style={{ fontSize: 11.5 }}>
+                  {f.author_name ? `${f.author_name} · ` : ""}{f.created_at ? new Date(f.created_at).toLocaleDateString() : ""}
+                </span>
+              </div>
+              {f.comment && <p style={{ margin: "7px 0 0", fontSize: 14, color: "var(--ink,#1a2230)" }}>{f.comment}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- Reviews ---------------- */
 function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; activeLoc: string | null }) {
   const [reviews, setReviews] = useState<GbpReviewItem[]>([]);
-  const [feedback, setFeedback] = useState<GbpPrivateFeedbackItem[]>([]);
   const [filter, setFilter] = useState<{ unreplied: boolean; rating: number }>({ unreplied: false, rating: 0 });
   const [replyTo, setReplyTo] = useState<GbpReviewItem | null>(null);
   const [autoSuggest, setAutoSuggest] = useState(false);
@@ -1013,15 +1066,6 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
   }, [filter, loc]);
   useEffect(() => { loadReviews(); }, [loadReviews]);
 
-  // Private QR feedback (1–3★) — captured for the owner, never posted to Google.
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-    api.gbp.privateFeedback(token, loc ?? undefined)
-      .then((res) => setFeedback(res.feedback))
-      .catch(() => { /* non-critical */ });
-  }, [loc]);
-
   const s = overview?.stats;
   const dist = s?.rating_distribution ?? {};
   const maxDist = Math.max(1, ...Object.values(dist));
@@ -1033,40 +1077,6 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
         <Stat label="Total reviews" value={s?.total_reviews ?? 0} icon="💬" bg="#eef3ff" />
         <Stat label="Locations" value={s?.locations ?? 0} icon="📍" bg="#e9faf1" />
         <Stat label="Unreplied" value={s?.unreplied ?? 0} icon="✍️" bg="#fdecec" />
-      </div>
-
-      {/* Private QR feedback (1–3★) — captured from the QR Review Assistant and kept
-          for the owner only; these are NOT posted on Google. Always shown so the
-          owner knows where low-rating feedback will appear. */}
-      <div className="panel" style={{ marginBottom: 18, borderLeft: "4px solid #f59e0b" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>📥 Private feedback (1–3★)</h3>
-          <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 999, padding: "2px 10px", fontSize: 11.5, fontWeight: 700 }}>{feedback.length}</span>
-        </div>
-        <p className="muted" style={{ marginTop: 0, fontSize: 12.5 }}>
-          Low ratings (1–3★) from your QR Review Assistant appear here. Kept private for you — <strong>not</strong> posted on Google. Reach out to make it right.
-        </p>
-        {feedback.length === 0 ? (
-          <div style={{ border: "1px dashed var(--border)", borderRadius: 12, padding: "16px 14px", textAlign: "center", color: "var(--muted,#8a93a6)", fontSize: 13 }}>
-            No private feedback yet. When a customer rates 1, 2 or 3 stars on your QR review page, it will show up here (and not on Google).
-          </div>
-        ) : (
-          <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
-            {feedback.map((f) => (
-              <div key={f.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 14px", background: "var(--card,#fff)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ color: "#f5b301", fontSize: 15, letterSpacing: 1 }}>
-                    {"★".repeat(f.rating)}<span style={{ color: "#d8dbe6" }}>{"★".repeat(5 - f.rating)}</span>
-                  </span>
-                  <span className="muted" style={{ fontSize: 11.5 }}>
-                    {f.author_name ? `${f.author_name} · ` : ""}{f.created_at ? new Date(f.created_at).toLocaleDateString() : ""}
-                  </span>
-                </div>
-                {f.comment && <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "var(--ink,#1a2230)" }}>{f.comment}</p>}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
