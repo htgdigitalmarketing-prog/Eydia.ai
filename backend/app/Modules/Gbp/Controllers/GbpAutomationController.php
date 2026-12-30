@@ -47,7 +47,7 @@ class GbpAutomationController extends Controller
             'brand.email' => ['sometimes', 'nullable', 'string', 'max:120'],
             'brand.website' => ['sometimes', 'nullable', 'string', 'max:200'],
             // Owner's own art-direction prompt for AI post images.
-            'brand.image_prompt' => ['sometimes', 'nullable', 'string', 'max:600'],
+            'brand.image_prompt' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
 
         [$automation, $location] = $this->resolve($request);
