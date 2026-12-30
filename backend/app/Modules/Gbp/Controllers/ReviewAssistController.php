@@ -155,7 +155,6 @@ class ReviewAssistController extends Controller
         <label>Your review <span class="muted">(tap to edit)</span></label>
         <textarea id="review" style="min-height:120px"></textarea>
         <button class="btn" id="copyPost" data-url="{$url}">📋 Copy &amp; post on Google →</button>
-        <button class="btn google" id="copy">Just copy the review</button>
         <p class="muted center" style="margin-top:10px">We copy your review and open Google — just <strong>paste</strong> it there and tap <strong>Post</strong>. You're in control; nothing is submitted for you.</p>
       </div>
     </div>
@@ -220,7 +219,6 @@ class ReviewAssistController extends Controller
     else{alert('Review copied! This business has not set a Google review link yet.');}
     setTimeout(function(){cp.textContent='📋 Copy & post on Google →';},2200);
   };}
-  document.getElementById('copy').onclick=function(){var ok=doCopy();this.textContent=ok?'✓ Copied!':'Copied!';var b=this;setTimeout(function(){b.textContent='Just copy the review';},1600);};
 
   // 1–3★ — capture private feedback for the business; never posted to Google.
   var submitLow=document.getElementById('submitLow');
