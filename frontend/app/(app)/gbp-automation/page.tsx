@@ -249,6 +249,14 @@ function Dashboard() {
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (data?.brand?.email || "")) patchBrand({ email: v }, "brand"); }} /></div>
           </div>
         </div>
+        <div className="field" style={{ marginTop: 14 }}>
+          <label>Image style prompt <span className="muted" style={{ fontWeight: 400 }}>(optional — tell AI what kind of images to make)</span></label>
+          <textarea defaultValue={data?.brand?.image_prompt || ""} rows={3}
+            placeholder="e.g. festive Indian style with warm colours and diyas; real people, no cartoons; put the product in focus…"
+            onBlur={(e) => { const v = e.target.value.trim(); if (v !== (data?.brand?.image_prompt || "")) patchBrand({ image_prompt: v }, "brand"); }}
+            style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, fontSize: 13, resize: "vertical" }} />
+          <p className="muted" style={{ fontSize: 11.5, margin: "4px 0 0" }}>This guides every AI-generated post image for this business (theme, mood, subject). Leave blank for automatic variety.</p>
+        </div>
         <p className="muted" style={{ fontSize: 11.5, marginBottom: 0 }}>Saved automatically. Next time you run <strong>AI content plan</strong> or auto-posts, images use this brand kit.</p>
       </div>
 

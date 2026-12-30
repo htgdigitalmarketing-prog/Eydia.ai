@@ -323,7 +323,7 @@ class GbpAiService
      *
      * @param  array<string,mixed>  $brand  logo_url/logo_path, primary_color, secondary_color, tagline, phone, email, website
      */
-    public function generateBrandedPostImage(GbpLocation $location, string $headline, array $brand = [], int $variation = -1): ?string
+    public function generateBrandedPostImage(GbpLocation $location, string $headline, array $brand = [], int $variation = -1, bool $allowPaidDesign = true): ?string
     {
         $this->imageError = null;
 
@@ -335,7 +335,7 @@ class GbpAiService
         //    design looks agency-made while the branding stays pixel-perfect.
         //    $variation rotates the art direction + palette so a batch of posts
         //    each look DISTINCT (not the same cartoon character / same colour).
-        if ($this->ai->hasImageKey()) {
+        if ($allowPaidDesign && $this->ai->hasImageKey()) {
             $designBytes = $this->aiDesignBytes($location, $headline, $brand, $variation);
             if ($designBytes !== null) {
                 $stamped = $this->stampBrand($location, $brand, $designBytes);
@@ -349,7 +349,10 @@ class GbpAiService
         //    text-free background from whatever engine is available (incl. the
         //    free one) and lay the exact logo, headline and contact over a white
         //    info panel — correct branding guaranteed, no garbled AI text.
-        $bgBytes = $this->aiSceneBytes($location, $headline, $brand, $variation);
+        // When paid design isn't allowed (e.g. media credits exhausted), skip the
+        // scene engine and compose a branded gradient card locally — free, and it
+        // guarantees the post is never text-only.
+        $bgBytes = $allowPaidDesign ? $this->aiSceneBytes($location, $headline, $brand, $variation) : null;
         $composed = $this->composeBrandedImage($location, $headline, $brand, $bgBytes);
         if ($composed !== null) {
             return $this->storeDataUri($composed);
@@ -454,9 +457,14 @@ class GbpAiService
         $city = $this->cityOf($location);
         $colors = array_values(array_filter([$brand['primary_color'] ?? null, $brand['secondary_color'] ?? null]));
 
+        // The owner's own art-direction prompt (Brand Kit → "Image style prompt"),
+        // if set, steers what kind of image is generated.
+        $custom = trim((string) ($brand['image_prompt'] ?? ''));
+
         $prompt = "Create a premium, professional SQUARE 1080x1080 social-media marketing post in the polished style of a top creative agency, for a {$cat}"
             . ($city ? " in {$city}" : '') . '. '
             . "Bold, modern HEADLINE near the top, crisp and perfectly spelled: \"{$headline}\". "
+            . ($custom !== '' ? "The business wants images like this — follow this direction: {$custom}. " : '')
             . $this->artBrief($variation, $colors)
             . 'Rich, high-quality finish with strong visual hierarchy, balanced and uncluttered, with plenty of clean space. '
             . 'IMPORTANT: reserve a clean, light, empty area in the TOP-RIGHT corner for a logo, and keep the very BOTTOM strip (about 10% height) completely empty for a contact bar. '
@@ -465,6 +473,88 @@ class GbpAiService
         $uri = $this->ai->generateImage($prompt);
 
         return $uri ? $this->imageUriToBytes($uri) : null;
+    }
+
+    /**
+     * Make a logo's solid LIGHT background transparent so it blends into the
+     * poster ("mix") instead of sitting inside a white box. Only background that
+     * is connected to the image border is removed (tolerant flood fill), so white
+     * INSIDE the logo mark is preserved. Returns a new alpha image, or the SAME
+     * image when the border isn't a clean light colour (already transparent, or a
+     * dark/photographic logo we must not touch).
+     *
+     * @param  \GdImage  $img
+     * @return \GdImage
+     */
+    private function keyOutLogoBackground($img)
+    {
+        $w = imagesx($img);
+        $h = imagesy($img);
+        if ($w < 2 || $h < 2) {
+            return $img;
+        }
+
+        $channels = function (int $x, int $y) use ($img): array {
+            $rgb = imagecolorat($img, $x, $y);
+
+            return [($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF];
+        };
+        // Only treat it as "a logo on a light box" when all four corners are
+        // near-white — otherwise leave the logo exactly as uploaded.
+        foreach ([[0, 0], [$w - 1, 0], [0, $h - 1], [$w - 1, $h - 1]] as [$cx, $cy]) {
+            if (min($channels($cx, $cy)) < 232) {
+                return $img;
+            }
+        }
+
+        $out = imagecreatetruecolor($w, $h);
+        imagealphablending($out, false);
+        imagesavealpha($out, true);
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                imagesetpixel($out, $x, $y, imagecolorat($img, $x, $y));
+            }
+        }
+        $trans = imagecolorallocatealpha($out, 255, 255, 255, 127);
+
+        $isLight = function (int $x, int $y) use ($img): bool {
+            $rgb = imagecolorat($img, $x, $y);
+
+            return (($rgb >> 16) & 0xFF) >= 224 && (($rgb >> 8) & 0xFF) >= 224 && ($rgb & 0xFF) >= 224;
+        };
+
+        // Flood fill inward from every border pixel through connected light pixels.
+        $seen = array_fill(0, $w * $h, false);
+        $stack = [];
+        for ($x = 0; $x < $w; $x++) {
+            $stack[] = [$x, 0];
+            $stack[] = [$x, $h - 1];
+        }
+        for ($y = 0; $y < $h; $y++) {
+            $stack[] = [0, $y];
+            $stack[] = [$w - 1, $y];
+        }
+        while ($stack) {
+            [$x, $y] = array_pop($stack);
+            if ($x < 0 || $y < 0 || $x >= $w || $y >= $h) {
+                continue;
+            }
+            $idx = $y * $w + $x;
+            if ($seen[$idx]) {
+                continue;
+            }
+            $seen[$idx] = true;
+            if (! $isLight($x, $y)) {
+                continue;
+            }
+            imagesetpixel($out, $x, $y, $trans);
+            $stack[] = [$x + 1, $y];
+            $stack[] = [$x - 1, $y];
+            $stack[] = [$x, $y + 1];
+            $stack[] = [$x, $y - 1];
+        }
+
+        return $out;
     }
 
     /**
@@ -519,17 +609,25 @@ class GbpAiService
             if ($src2 !== false) {
                 imagealphablending($src2, true);
                 imagesavealpha($src2, true);
+                // Drop the logo's white box so it blends into the design ("mix").
+                $keyed = $this->keyOutLogoBackground($src2);
+                if ($keyed !== $src2) {
+                    imagedestroy($src2);
+                    $src2 = $keyed;
+                }
+                imagealphablending($src2, false);
+                imagesavealpha($src2, true);
                 $lw = imagesx($src2);
                 $lh = imagesy($src2);
-                // Bigger, clearly-visible logo: fill up to a ~380x150 box, and
-                // ENLARGE a small logo (up to 3x) so it never comes out tiny. The
-                // destination has alpha blending on, so a transparent PNG logo
+                // Bigger, clearly-visible logo: fill up to a ~460x190 box, and
+                // ENLARGE a small logo (up to 4x) so it reads clearly. The
+                // destination has alpha blending on, so the now-transparent logo
                 // blends cleanly; the output is re-encoded as PNG below.
-                $scale2 = min(380 / $lw, 150 / $lh);
-                $scale2 = min($scale2, 3.0);
+                $scale2 = min(460 / $lw, 190 / $lh);
+                $scale2 = min($scale2, 4.0);
                 $ldw = max(1, (int) ($lw * $scale2));
                 $ldh = max(1, (int) ($lh * $scale2));
-                imagecopyresampled($im, $src2, $W - 56 - $ldw, 44, 0, 0, $ldw, $ldh, $lw, $lh);
+                imagecopyresampled($im, $src2, $W - 56 - $ldw, 40, 0, 0, $ldw, $ldh, $lw, $lh);
                 imagedestroy($src2);
             } elseif ($name !== '') {
                 $size = 26;
@@ -775,6 +873,15 @@ class GbpAiService
                 $src = @imagecreatefromstring($logo[0]);
                 if ($src !== false) {
                     imagealphablending($src, true);
+                    imagesavealpha($src, true);
+                    // Drop the logo's white box so it blends in ("mix").
+                    $keyed = $this->keyOutLogoBackground($src);
+                    if ($keyed !== $src) {
+                        imagedestroy($src);
+                        $src = $keyed;
+                    }
+                    imagealphablending($src, false);
+                    imagesavealpha($src, true);
                     $lw = imagesx($src);
                     $lh = imagesy($src);
                     // Fill the logo box; enlarge a small logo (up to 3x) so it never

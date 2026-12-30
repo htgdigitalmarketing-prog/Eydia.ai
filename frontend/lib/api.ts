@@ -2055,6 +2055,7 @@ export type GbpBrand = {
   logo_url?: string; logo_path?: string;
   primary_color?: string; secondary_color?: string;
   tagline?: string; phone?: string; email?: string; website?: string;
+  image_prompt?: string;
 };
 export type GbpAutomationResponse = {
   automation: GbpAutomationSettings;

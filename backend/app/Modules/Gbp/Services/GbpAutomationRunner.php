@@ -147,21 +147,33 @@ class GbpAutomationRunner
         $i = 0;
         foreach ($ideas as $idea) {
             $imageUrl = null;
-            if ($this->credits->canAfford($a->tenant_id, 'ai_media_generate')) {
-                $headline = $idea['title'] ?: \Illuminate\Support\Str::limit(trim(explode("\n", (string) $idea['summary'])[0]), 70, '');
-                // Pass the post index as the art-direction variation so each
-                // scheduled post gets a visually distinct image.
+            $headline = $idea['title'] ?: \Illuminate\Support\Str::limit(trim(explode("\n", (string) $idea['summary'])[0]), 70, '');
+            // Can the tenant afford a PAID AI design right now? Either way we still
+            // produce a branded image — when credits are out, generateBrandedPostImage
+            // falls back to a free branded card — so a scheduled post is NEVER
+            // text-only. Pass the post index as the art-direction variation so each
+            // post looks distinct.
+            $affordPaid = $this->credits->canAfford($a->tenant_id, 'ai_media_generate');
+            try {
                 $imageUrl = $brand !== []
-                    ? $this->ai->generateBrandedPostImage($location, $headline, $brand, $i)
-                    : $this->ai->generatePostImage(
-                        "Professional marketing image for {$location->name}. Theme: "
-                        . ($idea['title'] ?: $idea['summary']) . '. Clean, modern, no text overlay. '
-                        . $this->ai->imageStyleHint($i)
-                    );
-                if ($imageUrl) {
+                    ? $this->ai->generateBrandedPostImage($location, $headline, $brand, $i, $affordPaid)
+                    : ($affordPaid
+                        ? $this->ai->generatePostImage(
+                            "Professional marketing image for {$location->name}. Theme: "
+                            . ($idea['title'] ?: $idea['summary']) . '. Clean, modern, no text overlay. '
+                            . $this->ai->imageStyleHint($i)
+                        )
+                        : $this->ai->generateBrandedPostImage($location, $headline, [], $i, false));
+            } catch (\Throwable $e) {
+                $imageUrl = null;
+            }
+            if ($imageUrl) {
+                // Only charge when a PAID design was actually available; the free
+                // branded fallback costs nothing.
+                if ($affordPaid) {
                     $this->credits->deduct($a->tenant_id, null, 'ai_media_generate', 'Auto post image');
-                    $images++;
                 }
+                $images++;
             }
 
             GbpPost::withoutGlobalScopes()->create([
