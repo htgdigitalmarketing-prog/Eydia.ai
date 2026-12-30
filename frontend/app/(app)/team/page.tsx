@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api, ApiError, TeamMember, RoleOption, FeatureOption } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useUser } from "@/lib/user-context";
@@ -21,6 +22,7 @@ export default function TeamPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [planRequired, setPlanRequired] = useState(false);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -49,7 +51,9 @@ export default function TeamPage() {
       setRoles(res.roles);
       setFeatures(res.features);
     } catch (err) {
-      setError((err as ApiError).message);
+      const e = err as ApiError;
+      setError(e.message);
+      setPlanRequired(e.code === "plan_required");
     } finally {
       setLoading(false);
     }
@@ -140,7 +144,18 @@ export default function TeamPage() {
         action={canManage ? <button className="btn" onClick={openAdd}>+ Add member</button> : undefined}
       />
 
-      {error && <div className="error">{error}</div>}
+      {error && (
+        planRequired ? (
+          <div className="error" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
+            <span>{error}</span>
+            <Link href="/billing" className="btn" style={{ width: "auto", flex: "0 0 auto", padding: "8px 20px", fontWeight: 700, textDecoration: "none", whiteSpace: "nowrap" }}>
+              Buy a plan →
+            </Link>
+          </div>
+        ) : (
+          <div className="error">{error}</div>
+        )
+      )}
       {notice && <div className="panel" style={{ background: "#e7f7ef", color: "#0a7d47", marginBottom: 16 }}>{notice}</div>}
 
       {loading ? (
