@@ -5,7 +5,7 @@ import { toast, toastError, confirmDialog } from "@/lib/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { TaskOverlay } from "@/components/Preloader";
 import {
-  api, ApiError, GbpConnection, GbpOverview, GbpReviewItem,
+  api, ApiError, GbpConnection, GbpOverview, GbpReviewItem, GbpPrivateFeedbackItem,
   GbpPostItem, GbpPhotoItem, GbpInsights, GbpHealth, GbpLocationItem, GbpOptimizeResult, BusinessSiteInfo,
   LocationAddonInfo,
 } from "@/lib/api";
@@ -996,6 +996,7 @@ function QuickAction({ icon, grad, title, sub, onClick }: { icon: string; grad: 
 /* ---------------- Reviews ---------------- */
 function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; activeLoc: string | null }) {
   const [reviews, setReviews] = useState<GbpReviewItem[]>([]);
+  const [feedback, setFeedback] = useState<GbpPrivateFeedbackItem[]>([]);
   const [filter, setFilter] = useState<{ unreplied: boolean; rating: number }>({ unreplied: false, rating: 0 });
   const [replyTo, setReplyTo] = useState<GbpReviewItem | null>(null);
   const [autoSuggest, setAutoSuggest] = useState(false);
@@ -1012,6 +1013,15 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
   }, [filter, loc]);
   useEffect(() => { loadReviews(); }, [loadReviews]);
 
+  // Private QR feedback (1–3★) — captured for the owner, never posted to Google.
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+    api.gbp.privateFeedback(token, loc ?? undefined)
+      .then((res) => setFeedback(res.feedback))
+      .catch(() => { /* non-critical */ });
+  }, [loc]);
+
   const s = overview?.stats;
   const dist = s?.rating_distribution ?? {};
   const maxDist = Math.max(1, ...Object.values(dist));
@@ -1024,6 +1034,35 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
         <Stat label="Locations" value={s?.locations ?? 0} icon="📍" bg="#e9faf1" />
         <Stat label="Unreplied" value={s?.unreplied ?? 0} icon="✍️" bg="#fdecec" />
       </div>
+
+      {/* Private QR feedback (1–3★) — captured from the QR Review Assistant and kept
+          for the owner only; these are NOT posted on Google. */}
+      {feedback.length > 0 && (
+        <div className="panel" style={{ marginBottom: 18, borderLeft: "4px solid #f59e0b" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+            <h3 style={{ margin: 0, fontSize: 16 }}>📥 Private feedback</h3>
+            <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 999, padding: "2px 10px", fontSize: 11.5, fontWeight: 700 }}>{feedback.length}</span>
+          </div>
+          <p className="muted" style={{ marginTop: 0, fontSize: 12.5 }}>
+            Low ratings (1–3★) from your QR Review Assistant. Kept private for you — <strong>not</strong> posted on Google. Reach out to make it right.
+          </p>
+          <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
+            {feedback.map((f) => (
+              <div key={f.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 14px", background: "var(--card,#fff)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ color: "#f5b301", fontSize: 15, letterSpacing: 1 }}>
+                    {"★".repeat(f.rating)}<span style={{ color: "#d8dbe6" }}>{"★".repeat(5 - f.rating)}</span>
+                  </span>
+                  <span className="muted" style={{ fontSize: 11.5 }}>
+                    {f.author_name ? `${f.author_name} · ` : ""}{f.created_at ? new Date(f.created_at).toLocaleDateString() : ""}
+                  </span>
+                </div>
+                {f.comment && <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "var(--ink,#1a2230)" }}>{f.comment}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
         <div>

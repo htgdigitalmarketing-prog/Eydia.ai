@@ -300,6 +300,34 @@ class GbpController extends Controller
         ]);
     }
 
+    /**
+     * Private QR-review feedback (1–3★) captured for the owner — never posted to
+     * Google. Tenant-scoped automatically via the model's global scope.
+     */
+    public function privateFeedback(Request $request): JsonResponse
+    {
+        $query = \App\Models\GbpPrivateFeedback::query()
+            ->with('location:id,uuid,name')
+            ->latest('created_at');
+
+        if ($loc = $request->query('location')) {
+            $query->whereHas('location', fn ($q) => $q->where('uuid', $loc));
+        }
+
+        $items = $query->limit(200)->get();
+
+        return $this->ok([
+            'feedback' => $items->map(fn ($f) => [
+                'id' => $f->uuid,
+                'rating' => (int) $f->rating,
+                'comment' => $f->comment,
+                'author_name' => $f->author_name,
+                'location' => $f->location?->name,
+                'created_at' => $f->created_at?->toIso8601String(),
+            ])->all(),
+        ]);
+    }
+
     public function reply(Request $request, string $uuid, GoogleGbpProvider $provider): JsonResponse
     {
         $review = GbpReview::where('uuid', $uuid)->firstOrFail();

@@ -51,6 +51,34 @@ class ReviewAssistController extends Controller
         return $this->ok(['review' => $review]);
     }
 
+    /**
+     * Capture PRIVATE feedback (low ratings, 1–3★). Saved for the business owner
+     * only — never posted to Google. No auth: reached from the public QR page.
+     */
+    public function feedback(string $slug, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        [$automation, $location] = $this->resolve($slug);
+        if (! $automation || ! $location) {
+            return $this->fail('This review link is not available.', [], 404);
+        }
+
+        \App\Models\GbpPrivateFeedback::create([
+            'tenant_id' => $automation->tenant_id,
+            'gbp_location_id' => $location->id,
+            'rating' => (int) $data['rating'],
+            'comment' => $data['notes'] ?? null,
+            'author_name' => $data['name'] ?? null,
+        ]);
+
+        return $this->ok(['message' => 'Thanks for your feedback!']);
+    }
+
     /** @return array{0: ?GbpAutomation, 1: ?GbpLocation} */
     private function resolve(string $slug): array
     {
@@ -84,6 +112,7 @@ class ReviewAssistController extends Controller
         $b = htmlspecialchars($business, ENT_QUOTES);
         $url = htmlspecialchars($reviewUrl, ENT_QUOTES);
         $suggestUrl = htmlspecialchars('/review/' . $slug . '/suggest', ENT_QUOTES);
+        $feedbackUrl = htmlspecialchars('/review/' . $slug . '/feedback', ENT_QUOTES);
 
         return <<<HTML
 <!doctype html>
@@ -108,32 +137,68 @@ class ReviewAssistController extends Controller
   .foot{margin-top:18px;text-align:center;font-size:11.5px;color:var(--muted)}
 </style></head>
 <body><div class="wrap"><div class="card">
-  <h1>How was your experience?</h1>
-  <p class="sub">Help <strong>{$b}</strong> with a quick Google review — we'll help you word it.</p>
-  <div class="stars" id="stars">
-    <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+  <div id="form">
+    <h1>How was your experience?</h1>
+    <p class="sub">Tell <strong>{$b}</strong> how it went — tap a star to start.</p>
+    <div class="stars" id="stars">
+      <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+    </div>
+    <label id="notesLabel">Anything you'd like to mention? <span class="muted">(optional)</span></label>
+    <textarea id="notes" placeholder="e.g. the staff, the service, what stood out…"></textarea>
+
+    <p class="muted center" id="rateHint" style="margin-top:14px">Tap the stars above to continue.</p>
+
+    <!-- 4–5★: AI-assisted public Google review -->
+    <div id="highBox" style="display:none">
+      <button class="btn" id="gen">✨ Help me write my review</button>
+      <div class="out" id="out">
+        <label>Your review <span class="muted">(tap to edit)</span></label>
+        <textarea id="review" style="min-height:120px"></textarea>
+        <button class="btn" id="copyPost" data-url="{$url}">📋 Copy &amp; post on Google →</button>
+        <button class="btn google" id="copy">Just copy the review</button>
+        <p class="muted center" style="margin-top:10px">We copy your review and open Google — just <strong>paste</strong> it there and tap <strong>Post</strong>. You're in control; nothing is submitted for you.</p>
+      </div>
+    </div>
+
+    <!-- 1–3★: private feedback to the business only (NOT posted on Google) -->
+    <div id="lowBox" style="display:none">
+      <button class="btn" id="submitLow">Submit</button>
+      <p class="muted center" style="margin-top:10px">Your feedback goes <strong>privately</strong> to the business so they can make it right. It is <strong>not</strong> posted publicly.</p>
+    </div>
   </div>
-  <label>Anything you'd like to mention? <span class="muted">(optional)</span></label>
-  <textarea id="notes" placeholder="e.g. the staff, the service, what stood out…"></textarea>
-  <button class="btn" id="gen">✨ Help me write my review</button>
-  <div class="out" id="out">
-    <label>Your review <span class="muted">(tap to edit)</span></label>
-    <textarea id="review" style="min-height:120px"></textarea>
-    <button class="btn" id="copyPost" data-url="{$url}">📋 Copy &amp; post on Google →</button>
-    <button class="btn google" id="copy">Just copy the review</button>
-    <p class="muted center" style="margin-top:10px">We copy your review and open Google — just <strong>paste</strong> it there and tap <strong>Post</strong>. You're in control; nothing is submitted for you.</p>
+
+  <div id="thanks" style="display:none;text-align:center;padding:16px 0">
+    <div style="font-size:42px">🙏</div>
+    <h2 style="margin:8px 0 4px">Thank you for your feedback</h2>
+    <p class="muted">We've shared it privately with <strong>{$b}</strong>. We really appreciate you helping us improve.</p>
   </div>
+
   <div class="foot">Powered by Eydia.ai</div>
 </div></div>
 <script>
   var rating=0;
   var stars=[].slice.call(document.querySelectorAll('.star'));
-  stars.forEach(function(s){s.onclick=function(){rating=+s.dataset.v;stars.forEach(function(x){x.classList.toggle('on',+x.dataset.v<=rating)});};});
+  var highBox=document.getElementById('highBox'),lowBox=document.getElementById('lowBox'),rateHint=document.getElementById('rateHint');
+  var notes=document.getElementById('notes'),notesLabel=document.getElementById('notesLabel');
+  stars.forEach(function(s){s.onclick=function(){
+    rating=+s.dataset.v;
+    stars.forEach(function(x){x.classList.toggle('on',+x.dataset.v<=rating)});
+    rateHint.style.display='none';
+    if(rating>=4){
+      highBox.style.display='block';lowBox.style.display='none';
+      notesLabel.innerHTML='Anything you\u2019d like to mention? <span class="muted">(optional)</span>';
+    }else{
+      lowBox.style.display='block';highBox.style.display='none';
+      notesLabel.innerHTML='What went wrong? <span class="muted">(this stays private)</span>';
+    }
+  };});
+
+  // 4–5★ — AI drafts a review the customer posts on Google themselves.
   var gen=document.getElementById('gen'),out=document.getElementById('out'),rv=document.getElementById('review');
   gen.onclick=function(){
     if(!rating){alert('Please tap the stars to rate first.');return;}
     gen.disabled=true;gen.textContent='✨ Writing…';
-    fetch('{$suggestUrl}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({rating:rating,notes:document.getElementById('notes').value})})
+    fetch('{$suggestUrl}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({rating:rating,notes:notes.value})})
       .then(function(r){return r.json();})
       .then(function(j){rv.value=(j&&j.data&&j.data.review)||'';out.style.display='block';out.scrollIntoView({behavior:'smooth'});})
       .catch(function(){alert('Could not generate a review. Please try again.');})
@@ -146,7 +211,6 @@ class ReviewAssistController extends Controller
     try{if(navigator.clipboard)navigator.clipboard.writeText(rv.value);}catch(e){}
     return ok;
   }
-  // Copy AND open Google in the SAME tap, so the customer just pastes & posts.
   var cp=document.getElementById('copyPost');
   if(cp){cp.onclick=function(){
     doCopy();
@@ -157,6 +221,16 @@ class ReviewAssistController extends Controller
     setTimeout(function(){cp.textContent='📋 Copy & post on Google →';},2200);
   };}
   document.getElementById('copy').onclick=function(){var ok=doCopy();this.textContent=ok?'✓ Copied!':'Copied!';var b=this;setTimeout(function(){b.textContent='Just copy the review';},1600);};
+
+  // 1–3★ — capture private feedback for the business; never posted to Google.
+  var submitLow=document.getElementById('submitLow');
+  submitLow.onclick=function(){
+    submitLow.disabled=true;submitLow.textContent='Submitting…';
+    fetch('{$feedbackUrl}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({rating:rating,notes:notes.value})})
+      .then(function(r){return r.json();})
+      .then(function(){document.getElementById('form').style.display='none';document.getElementById('thanks').style.display='block';window.scrollTo({top:0,behavior:'smooth'});})
+      .catch(function(){alert('Could not submit. Please try again.');submitLow.disabled=false;submitLow.textContent='Submit';});
+  };
 </script>
 </body></html>
 HTML;

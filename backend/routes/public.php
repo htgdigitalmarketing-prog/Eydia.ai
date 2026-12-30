@@ -26,3 +26,7 @@ Route::get('/review/{slug}', [ReviewAssistController::class, 'show'])
 Route::post('/review/{slug}/suggest', [ReviewAssistController::class, 'suggest'])
     ->where('slug', '[a-z0-9\-]+')
     ->middleware('throttle:20,1');
+// Private feedback (1–3★) captured for the business owner — never posted to Google.
+Route::post('/review/{slug}/feedback', [ReviewAssistController::class, 'feedback'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->middleware('throttle:20,1');

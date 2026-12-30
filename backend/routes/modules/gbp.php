@@ -25,6 +25,7 @@ Route::prefix('gbp')->group(function () {
     Route::get('/overview', [GbpController::class, 'overview']);
     Route::get('/locations', [GbpController::class, 'locations']);
     Route::get('/reviews', [GbpController::class, 'reviews']);
+    Route::get('/private-feedback', [GbpController::class, 'privateFeedback']);
     Route::post('/sync', [GbpController::class, 'sync']);
     Route::get('/profile', [GbpController::class, 'profile']);
     Route::get('/insights', [GbpController::class, 'insights']);

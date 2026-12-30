@@ -840,6 +840,10 @@ export const api = {
       const q = qs.toString();
       return request<{ reviews: GbpReviewItem[] }>(`/gbp/reviews${q ? `?${q}` : ""}`, { token });
     },
+    privateFeedback: (token: string, location?: string) =>
+      request<{ feedback: GbpPrivateFeedbackItem[] }>(
+        `/gbp/private-feedback${location ? `?location=${location}` : ""}`, { token }
+      ),
     reply: (token: string, id: string, reply: string) =>
       request<{ review: GbpReviewItem }>(`/gbp/reviews/${id}/reply`, { method: "POST", body: { reply }, token }),
     suggestReply: (token: string, id: string) =>
@@ -1264,6 +1268,15 @@ export type GbpReviewItem = {
   sentiment: "positive" | "negative" | "neutral" | null;
   replied_at: string | null;
   reviewed_at: string | null;
+};
+
+export type GbpPrivateFeedbackItem = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  author_name: string | null;
+  location: string | null;
+  created_at: string | null;
 };
 
 export type GbpOptimizeResult = {
