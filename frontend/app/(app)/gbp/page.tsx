@@ -305,6 +305,84 @@ function StackedBars({ labels, series, max }:
 
 const STAR_COLORS: Record<number, string> = { 1: "#ef4444", 2: "#f97316", 3: "#f59e0b", 4: "#84cc16", 5: "#22c55e" };
 
+/* QR Review Assistant — a single dashboard button that opens a popup to share /
+   download the counter QR + review-assist link, with no detour to the automation
+   page. The link comes from the active location's automation settings. */
+function QrAssistButton() {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState<string>("");
+  const [qr, setQr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function openModal() {
+    setOpen(true);
+    setLoading(true);
+    const token = getToken();
+    if (!token) { setLoading(false); return; }
+    api.gbp.automation(token, getActiveLocationId() ?? undefined)
+      .then((d) => setUrl(d.assist_url || d.assist_url_preview || ""))
+      .catch(() => setUrl(""))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    if (!url) { setQr(null); return; }
+    let alive = true;
+    import("qrcode").then((QR) => QR.toDataURL(url, { margin: 1, width: 240 })
+      .then((d) => { if (alive) setQr(d); }).catch(() => setQr(null))).catch(() => setQr(null));
+    return () => { alive = false; };
+  }, [url]);
+
+  function copy() {
+    if (!url) return;
+    navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
+  }
+
+  return (
+    <>
+      <button type="button" className="btn" onClick={openModal}
+        title="QR Review Assistant — share or download the counter QR / review link"
+        style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 800, width: "auto", background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff", border: "none", boxShadow: "0 6px 16px rgba(99,102,241,.3)", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+        📱 QR Review Assistant
+      </button>
+      {open && (
+        <div onClick={() => setOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(12,16,38,.5)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()}
+            style={{ background: "var(--card,#fff)", borderRadius: 18, maxWidth: 460, width: "100%", padding: 22, boxShadow: "0 30px 90px rgba(10,15,40,.4)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <h3 style={{ margin: 0, fontSize: 18 }}>📱 QR Review Assistant</h3>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" style={{ background: "var(--bg)", border: "none", width: 30, height: 30, borderRadius: 9, cursor: "pointer", fontSize: 15, color: "var(--muted)" }}>✕</button>
+            </div>
+            <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>Print this QR at your counter or share the link — customers scan, rate, and AI drafts their Google review.</p>
+            {loading ? (
+              <div style={{ padding: 30, textAlign: "center", color: "var(--muted)" }}>Loading…</div>
+            ) : !url ? (
+              <div className="panel" style={{ background: "#fff4e5", color: "#8a5a00", fontSize: 12.5 }}>
+                Add your Google review link in <strong>Business Info → Get more reviews</strong> first, then the QR will be ready to share.
+              </div>
+            ) : (
+              <div style={{ textAlign: "center" }}>
+                {qr ? <img src={qr} alt="Review QR" width={200} height={200} style={{ border: "1px solid var(--border)", borderRadius: 12, background: "#fff" }} />
+                    : <div style={{ width: 200, height: 200, margin: "0 auto", border: "1px dashed var(--border)", borderRadius: 12, display: "grid", placeItems: "center", color: "var(--muted)" }}>…</div>}
+                <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+                  <input readOnly value={url} style={{ flex: 1, minWidth: 0 }} onFocus={(e) => e.currentTarget.select()} />
+                  <button type="button" className="btn" style={{ width: "auto", flex: "0 0 auto", padding: "0 16px" }} onClick={copy}>{copied ? "✓" : "Copy"}</button>
+                </div>
+                <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 12 }}>
+                  {qr && <a className="btn-mini" href={qr} download="review-qr.png" style={{ textDecoration: "none" }}>⬇ Download QR</a>}
+                  <a className="btn-mini" href={url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Open preview ↗</a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 /* Accounts & Locations — the active-profile switcher + connected locations, with
    an "All locations" popup (search + connect). Shown at the TOP of the dashboard;
    the rest of the dashboard shows data for the ACTIVE location only. */
@@ -400,13 +478,9 @@ function AccountsLocations({ overview, onSelectActive, onReload, onSync, busy, s
           </a>
         );
       })()}
-      {/* QR Review Assistant — scan-to-review page. Prominent entry from the
-          dashboard so staff can grab the counter QR / review link fast. */}
-      <a className="btn" href="/gbp-automation"
-        title="QR Review Assistant — a scan-to-review page your customers can use to leave a Google review in seconds"
-        style={{ padding: "8px 13px", fontSize: 12.5, fontWeight: 800, width: "auto", background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff", border: "none", boxShadow: "0 6px 16px rgba(99,102,241,.3)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-        📱 QR Review Assistant
-      </a>
+      {/* QR Review Assistant — one click opens a share/download popup for the
+          counter QR + review link (no need to visit the automation page). */}
+      <QrAssistButton />
       {/* ONE prominent Sync button. */}
       <button
         onClick={onSync}
