@@ -406,22 +406,40 @@ class GbpAiService
      */
     private function artBrief(int $variation, array $colors): string
     {
-        if ($variation < 0) {
-            $variation = random_int(0, 99999);
+        // A random base, stable within ONE request (so a batch of posts rotates to
+        // DIFFERENT styles), but different on every new generation — otherwise post
+        // index 0 would always map to style 0 ("lifestyle photo") and keep showing
+        // the same people/character across generations.
+        static $base = null;
+        if ($base === null) {
+            $base = random_int(0, 99999);
         }
+        $idx = $variation < 0 ? random_int(0, 99999) : ($variation + $base);
 
-        $style = self::POST_ART_STYLES[$variation % count(self::POST_ART_STYLES)];
-        $palette = self::POST_PALETTES[$variation % count(self::POST_PALETTES)];
+        $style = self::POST_ART_STYLES[$idx % count(self::POST_ART_STYLES)];
+        $palette = self::POST_PALETTES[$idx % count(self::POST_PALETTES)];
 
         // Use the brand colours only occasionally (as accents), so posts aren't
         // all dominated by the same brand colour.
-        $paletteLine = ($colors !== [] && $variation % 3 === 0)
+        $paletteLine = ($colors !== [] && $idx % 3 === 0)
             ? 'Use the brand colours ' . implode(' and ', $colors) . ' as accents within ' . $palette . '. '
             : 'Use ' . $palette . '. ';
 
+        // A fresh, random people/composition brief each call so two posts never
+        // show the same person/character.
+        $subjectVariations = [
+            'If people appear, make them clearly DIFFERENT from a typical post — vary the number of people, gender mix, age, ethnicity, clothing, pose and setting.',
+            'Prefer NO people; focus on the product, service, setting or an abstract concept instead.',
+            'If a person appears, use a single different individual in a fresh setting and camera angle.',
+            'Show the real product / service / place as the hero, with people only incidental or absent.',
+            'Use a distinctly different scene, camera angle and composition than usual.',
+        ];
+        $subject = $subjectVariations[random_int(0, count($subjectVariations) - 1)];
+
         return "Art direction: {$style}. {$paletteLine}"
             . 'Make this design visually DISTINCT and unique — do NOT reuse the same character, mascot, people, layout or colour scheme as any other post, and avoid generic "people with a laptop and growth charts" clip-art. '
-            . 'Variation seed ' . ($variation % 100000) . '. ';
+            . $subject . ' '
+            . 'Unique render ' . random_int(100000, 999999) . ' (seed ' . ($idx % 100000) . '). ';
     }
 
     /** Public style hint for callers that build their own plain prompt. */
@@ -503,10 +521,15 @@ class GbpAiService
                 imagesavealpha($src2, true);
                 $lw = imagesx($src2);
                 $lh = imagesy($src2);
-                $scale2 = min(240 / $lw, 110 / $lh, 1.0);
-                $ldw = (int) ($lw * $scale2);
-                $ldh = (int) ($lh * $scale2);
-                imagecopyresampled($im, $src2, $W - 50 - $ldw, 44, 0, 0, $ldw, $ldh, $lw, $lh);
+                // Bigger, clearly-visible logo: fill up to a ~380x150 box, and
+                // ENLARGE a small logo (up to 3x) so it never comes out tiny. The
+                // destination has alpha blending on, so a transparent PNG logo
+                // blends cleanly; the output is re-encoded as PNG below.
+                $scale2 = min(380 / $lw, 150 / $lh);
+                $scale2 = min($scale2, 3.0);
+                $ldw = max(1, (int) ($lw * $scale2));
+                $ldh = max(1, (int) ($lh * $scale2));
+                imagecopyresampled($im, $src2, $W - 56 - $ldw, 44, 0, 0, $ldw, $ldh, $lw, $lh);
                 imagedestroy($src2);
             } elseif ($name !== '') {
                 $size = 26;
@@ -754,9 +777,12 @@ class GbpAiService
                     imagealphablending($src, true);
                     $lw = imagesx($src);
                     $lh = imagesy($src);
-                    $scale = min($logoMaxLw / $lw, $logoMaxLh / $lh, 1.0);
-                    $dw = (int) ($lw * $scale);
-                    $dh = (int) ($lh * $scale);
+                    // Fill the logo box; enlarge a small logo (up to 3x) so it never
+                    // renders tiny.
+                    $scale = min($logoMaxLw / $lw, $logoMaxLh / $lh);
+                    $scale = min($scale, 3.0);
+                    $dw = max(1, (int) ($lw * $scale));
+                    $dh = max(1, (int) ($lh * $scale));
                     imagecopyresampled($im, $src, (int) ($cx - $dw / 2), (int) $y, 0, 0, $dw, $dh, $lw, $lh);
                     imagedestroy($src);
                     $y += $dh + 40;
