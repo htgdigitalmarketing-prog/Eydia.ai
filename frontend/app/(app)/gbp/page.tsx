@@ -1036,16 +1036,21 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
       </div>
 
       {/* Private QR feedback (1–3★) — captured from the QR Review Assistant and kept
-          for the owner only; these are NOT posted on Google. */}
-      {feedback.length > 0 && (
-        <div className="panel" style={{ marginBottom: 18, borderLeft: "4px solid #f59e0b" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <h3 style={{ margin: 0, fontSize: 16 }}>📥 Private feedback</h3>
-            <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 999, padding: "2px 10px", fontSize: 11.5, fontWeight: 700 }}>{feedback.length}</span>
+          for the owner only; these are NOT posted on Google. Always shown so the
+          owner knows where low-rating feedback will appear. */}
+      <div className="panel" style={{ marginBottom: 18, borderLeft: "4px solid #f59e0b" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>📥 Private feedback (1–3★)</h3>
+          <span style={{ background: "#fff4e5", color: "#8a5a00", borderRadius: 999, padding: "2px 10px", fontSize: 11.5, fontWeight: 700 }}>{feedback.length}</span>
+        </div>
+        <p className="muted" style={{ marginTop: 0, fontSize: 12.5 }}>
+          Low ratings (1–3★) from your QR Review Assistant appear here. Kept private for you — <strong>not</strong> posted on Google. Reach out to make it right.
+        </p>
+        {feedback.length === 0 ? (
+          <div style={{ border: "1px dashed var(--border)", borderRadius: 12, padding: "16px 14px", textAlign: "center", color: "var(--muted,#8a93a6)", fontSize: 13 }}>
+            No private feedback yet. When a customer rates 1, 2 or 3 stars on your QR review page, it will show up here (and not on Google).
           </div>
-          <p className="muted" style={{ marginTop: 0, fontSize: 12.5 }}>
-            Low ratings (1–3★) from your QR Review Assistant. Kept private for you — <strong>not</strong> posted on Google. Reach out to make it right.
-          </p>
+        ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 6 }}>
             {feedback.map((f) => (
               <div key={f.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "10px 14px", background: "var(--card,#fff)" }}>
@@ -1061,8 +1066,8 @@ function ReviewsTab({ overview, activeLoc }: { overview: GbpOverview | null; act
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
         <div>
