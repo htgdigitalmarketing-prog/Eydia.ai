@@ -6,10 +6,27 @@ use App\Modules\Admin\Controllers\CompanyController;
 use App\Modules\Admin\Controllers\CreditPackController;
 use App\Modules\Admin\Controllers\PlanController;
 use App\Modules\Admin\Controllers\SettingsController;
+use App\Modules\Admin\Controllers\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 // Platform super-admin: manage companies (tenants) and subscription plans.
 Route::prefix('admin')->middleware('super_admin')->group(function () {
+    // Subscription management (overview cards, table, history, actions, settings).
+    Route::get('/subscriptions/overview', [SubscriptionController::class, 'overview']);
+    Route::get('/subscriptions/export', [SubscriptionController::class, 'export']);
+    Route::get('/subscriptions/notification-settings', [SubscriptionController::class, 'settings']);
+    Route::put('/subscriptions/notification-settings', [SubscriptionController::class, 'updateSettings']);
+    Route::get('/subscriptions', [SubscriptionController::class, 'index']);
+    Route::get('/subscriptions/{uuid}/history', [SubscriptionController::class, 'history']);
+    Route::post('/subscriptions/{uuid}/remind', [SubscriptionController::class, 'remind']);
+    Route::post('/subscriptions/{uuid}/extend', [SubscriptionController::class, 'extend']);
+    Route::post('/subscriptions/{uuid}/renew', [SubscriptionController::class, 'renew']);
+    // Admin notification bell.
+    Route::get('/notifications', [SubscriptionController::class, 'notifications']);
+    Route::get('/notifications/unread-count', [SubscriptionController::class, 'unreadCount']);
+    Route::post('/notifications/read-all', [SubscriptionController::class, 'readAll']);
+    Route::post('/notifications/{uuid}/read', [SubscriptionController::class, 'markRead']);
+
     Route::get('/companies', [CompanyController::class, 'index']);
     Route::post('/companies', [CompanyController::class, 'store']);
     Route::put('/companies/{uuid}', [CompanyController::class, 'update']);

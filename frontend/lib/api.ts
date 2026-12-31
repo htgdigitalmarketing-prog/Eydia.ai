@@ -473,9 +473,18 @@ export const api = {
 
   billing: {
     overview: (token: string) =>
-      request<{ subscription: SubscriptionItem2 | null; wallet: WalletInfo; tenant: { status: string | null; trial_ends_at: string | null } }>(
+      request<{ subscription: SubscriptionItem2 | null; renewal: RenewalInfo | null; wallet: WalletInfo; tenant: { status: string | null; trial_ends_at: string | null } }>(
         "/billing", { token }
       ),
+    // Client's own subscription notifications.
+    notifications: (token: string) =>
+      request<{ notifications: ClientNotification[]; unread: number }>("/subscription-notifications", { token }),
+    notificationsUnread: (token: string) =>
+      request<{ unread: number }>("/subscription-notifications/unread-count", { token }),
+    readNotification: (token: string, id: string) =>
+      request<{ message: string }>(`/subscription-notifications/${id}/read`, { method: "POST", token }),
+    readAllNotifications: (token: string) =>
+      request<{ message: string }>("/subscription-notifications/read-all", { method: "POST", token }),
     plans: (token: string) =>
       request<{ plans: PlanItem[]; gst_rate: number; cycle_discounts?: Record<string, number>; offer?: PricingOffer }>("/billing/plans", { token }),
     wallet: (token: string) =>
@@ -566,6 +575,37 @@ export const api = {
       request<{ message: string }>(`/admin/companies/${id}/users/${userId}/reset-password`, { method: "POST", body: { password }, token }),
     updateCompany: (token: string, id: string, body: { company_name?: string; owner_name?: string; owner_email?: string; phone?: string; password?: string }) =>
       request<{ message: string; company: Company }>(`/admin/companies/${id}`, { method: "PUT", body, token }),
+
+    // Subscription management (super admin).
+    subscriptionOverview: (token: string) =>
+      request<{ overview: SubscriptionOverview }>("/admin/subscriptions/overview", { token }),
+    subscriptions: (token: string, query: Record<string, string | number | undefined> = {}) => {
+      const qs = Object.entries(query).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+      return request<{ subscriptions: AdminSubscriptionRow[]; meta: PaginationMeta }>(`/admin/subscriptions${qs ? "?" + qs : ""}`, { token });
+    },
+    subscriptionExportUrl: (filter?: string) =>
+      `${BASE}/admin/subscriptions/export${filter ? "?filter=" + encodeURIComponent(filter) : ""}`,
+    subscriptionHistory: (token: string, id: string) =>
+      request<{ payments: SubscriptionHistoryPayment[]; audit: SubscriptionAuditEntry[] }>(`/admin/subscriptions/${id}/history`, { token }),
+    remindSubscription: (token: string, id: string) =>
+      request<{ message: string }>(`/admin/subscriptions/${id}/remind`, { method: "POST", token }),
+    extendSubscription: (token: string, id: string, days: number) =>
+      request<{ message: string }>(`/admin/subscriptions/${id}/extend`, { method: "POST", body: { days }, token }),
+    renewSubscription: (token: string, id: string) =>
+      request<{ message: string }>(`/admin/subscriptions/${id}/renew`, { method: "POST", token }),
+    subscriptionSettings: (token: string) =>
+      request<{ settings: SubscriptionNotifSettings }>("/admin/subscriptions/notification-settings", { token }),
+    updateSubscriptionSettings: (token: string, body: Partial<SubscriptionNotifSettings>) =>
+      request<{ message: string; settings: SubscriptionNotifSettings }>("/admin/subscriptions/notification-settings", { method: "PUT", body, token }),
+    // Admin notification bell.
+    notifications: (token: string) =>
+      request<{ notifications: AdminNotification[]; unread: number }>("/admin/notifications", { token }),
+    notificationsUnread: (token: string) =>
+      request<{ unread: number }>("/admin/notifications/unread-count", { token }),
+    readNotification: (token: string, id: string) =>
+      request<{ message: string }>(`/admin/notifications/${id}/read`, { method: "POST", token }),
+    readAllNotifications: (token: string) =>
+      request<{ message: string }>("/admin/notifications/read-all", { method: "POST", token }),
 
     // Platform BDM logins (the sales team that works marketing leads).
     bdms: (token: string) =>
@@ -1748,7 +1788,91 @@ export type Conversation = {
   created_at: string | null;
 };
 
-export type PaginationMeta = { current_page: number; last_page: number; total: number };
+export type PaginationMeta = { current_page: number; last_page: number; total: number; per_page?: number };
+
+// ---- Subscription management ----
+export type SubscriptionStatus = "active" | "expiring_soon" | "expired" | "inactive" | "renewed";
+
+export type SubscriptionOverview = {
+  total_clients: number;
+  active: number;
+  expiring_soon: number;
+  expired: number;
+  inactive: number;
+  renewed: number;
+};
+
+export type AdminSubscriptionRow = {
+  tenant_id: string;
+  subscription_id: string | null;
+  company: string | null;
+  contact: string | null;
+  plan_id: string | null;
+  plan_name: string;
+  billing_cycle: string;
+  start_date: string | null;
+  expiry_date: string | null;
+  remaining_days: number | null;
+  renewal_amount: number;
+  renewal_amount_display: string;
+  payment_status: string;
+  status: SubscriptionStatus;
+  account_active: boolean;
+};
+
+export type SubscriptionHistoryPayment = {
+  number: string | null;
+  plan: string | null;
+  months: number | null;
+  status: string;
+  total: string;
+  issued_at: string | null;
+};
+
+export type SubscriptionAuditEntry = {
+  action: string;
+  details: Record<string, unknown> | null;
+  at: string | null;
+};
+
+export type SubscriptionNotifSettings = {
+  reminder_days: number[];
+  whatsapp_enabled: boolean;
+  whatsapp_phone_uuid: string | null;
+  whatsapp_template: string | null;
+  whatsapp_language: string;
+};
+
+export type RenewalInfo = {
+  status: SubscriptionStatus;
+  expiry_date: string | null;
+  remaining_days: number | null;
+  renewal_amount: number;
+  billing_cycle: string;
+  needs_renewal: boolean;
+};
+
+export type SubscriptionNotificationData = {
+  company?: string | null;
+  plan?: string | null;
+  billing_cycle?: string | null;
+  expiry_date?: string | null;
+  remaining_days?: number | null;
+  status?: string | null;
+  renewal_amount?: number | null;
+};
+
+export type ClientNotification = {
+  id: string;
+  event: string;
+  title: string;
+  body: string;
+  data: SubscriptionNotificationData | null;
+  read: boolean;
+  created_at: string | null;
+};
+
+export type AdminNotification = ClientNotification & { client: string | null };
 
 export type ContactItem = {
   id: string;

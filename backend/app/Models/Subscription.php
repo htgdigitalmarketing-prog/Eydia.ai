@@ -18,7 +18,8 @@ class Subscription extends Model
     protected $fillable = [
         'tenant_id', 'plan_id', 'status', 'gateway', 'gateway_subscription_id',
         'gateway_customer_id', 'trial_ends_at', 'current_period_start',
-        'current_period_end', 'cancelled_at', 'ends_at', 'meta',
+        'current_period_end', 'cancelled_at', 'ends_at', 'renewed_at',
+        'renewal_count', 'meta',
     ];
 
     protected $casts = [
@@ -27,6 +28,8 @@ class Subscription extends Model
         'current_period_end' => 'datetime',
         'cancelled_at' => 'datetime',
         'ends_at' => 'datetime',
+        'renewed_at' => 'datetime',
+        'renewal_count' => 'integer',
         'meta' => 'array',
     ];
 
@@ -38,6 +41,11 @@ class Subscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 
     public function items(): HasMany
