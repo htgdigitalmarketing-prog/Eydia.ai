@@ -1,9 +1,16 @@
 <?php
 
 use App\Modules\Billing\Controllers\BillingController;
+use App\Modules\Billing\Controllers\ClientNotificationController;
 use App\Modules\Billing\Controllers\CreditController;
 use App\Modules\Billing\Controllers\LocationAddonController;
 use Illuminate\Support\Facades\Route;
+
+// Client subscription notifications (own, reachable even when the plan expired).
+Route::get('/subscription-notifications', [ClientNotificationController::class, 'index']);
+Route::get('/subscription-notifications/unread-count', [ClientNotificationController::class, 'unreadCount']);
+Route::post('/subscription-notifications/read-all', [ClientNotificationController::class, 'readAll']);
+Route::post('/subscription-notifications/{uuid}/read', [ClientNotificationController::class, 'markRead']);
 
 // AI credit balance + usage ledger (reachable without an active plan).
 Route::get('/credits', [CreditController::class, 'index']);

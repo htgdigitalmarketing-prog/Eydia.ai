@@ -35,6 +35,9 @@ Schedule::command('chatbot:lead-flow-run')->everyFiveMinutes()->withoutOverlappi
 // Run enabled GBP automations: AI review replies + keep the post queue topped up.
 Schedule::command('gbp:run-automations')->hourly()->withoutOverlapping(30);
 
+// Daily subscription check: renewal reminders + expiry notifications (no login needed).
+Schedule::command('subscriptions:check')->dailyAt('09:00')->withoutOverlapping(30);
+
 // SAFETY-NET queue drainer: drains the (database) queue at least once a minute,
 // so a job is NEVER stuck longer than ~60s even if the fast worker below is down.
 // --stop-when-empty exits the instant the queue is clear (so it costs nothing

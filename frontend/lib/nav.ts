@@ -83,6 +83,7 @@ export const DASHBOARD_GROUPS: DashboardGroup[] = [
 export const SUPER_ADMIN_NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: "▤" },
   { label: "Companies", href: "/companies", icon: "🏢" },
+  { label: "Subscriptions", href: "/subscriptions", icon: "🔄" },
   { label: "Plans", href: "/plans", icon: "💳" },
   { label: "Pricing & Coupons", href: "/pricing-admin", icon: "🏷️" },
   { label: "Credit Packs", href: "/credit-packs", icon: "⚡" },

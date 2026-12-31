@@ -6,8 +6,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { LoadingBlock } from "@/components/Preloader";
 import { getToken } from "@/lib/auth";
 import {
-  api, ApiError, PlanItem, SubscriptionItem2, InvoiceItem, BillingDetails, CreditsInfo, PricingOffer,
+  api, ApiError, PlanItem, SubscriptionItem2, InvoiceItem, BillingDetails, CreditsInfo, PricingOffer, RenewalInfo,
 } from "@/lib/api";
+import { statusMeta } from "@/lib/subscriptionStatus";
 import { renderInvoiceHtml, printInvoice } from "@/components/invoice";
 import { planMonthly } from "@/lib/landing-data";
 import { getProduct, clearProduct, planMatchesProduct, type ProductCtx } from "@/lib/product-context";
@@ -42,6 +43,7 @@ export default function BillingPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [subscription, setSubscription] = useState<SubscriptionItem2 | null>(null);
+  const [renewal, setRenewal] = useState<RenewalInfo | null>(null);
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -67,12 +69,14 @@ export default function BillingPage() {
       const [ov, pl, inv] = await Promise.all([
         api.billing.overview(token).catch(() => ({
           subscription: null as SubscriptionItem2 | null,
+          renewal: null as RenewalInfo | null,
           tenant: { status: null, trial_ends_at: null },
         })),
         api.billing.plans(token).catch(() => ({ plans: [] as PlanItem[], gst_rate: 18, offer: null as PricingOffer | null })),
         api.billing.invoices(token).catch(() => ({ invoices: [] as InvoiceItem[], meta: { current_page: 1, last_page: 1, total: 0 } })),
       ]);
       setSubscription(ov.subscription);
+      setRenewal(ov.renewal ?? null);
       setPlans(pl.plans);
       setGstRate(pl.gst_rate ?? 18);
       setOffer(pl.offer ?? null);
@@ -163,6 +167,14 @@ export default function BillingPage() {
       address: "",
       gstin: "",
     });
+  }
+
+  // Renew Now → reuse the existing checkout for the client's current plan.
+  function renewNow() {
+    const planId = subscription?.plan?.id;
+    const current = planId ? plans.find((p) => p.id === planId) : null;
+    if (current) openBilling(current);
+    else document.getElementById("billing-plans")?.scrollIntoView({ behavior: "smooth" });
   }
 
   // Step 2: billing details submitted → create order → pay → verify → invoice.
@@ -308,6 +320,34 @@ export default function BillingPage() {
 
       {error && <div className="error">{error}</div>}
       {notice && <div className="panel" style={{ background: "#e7f7ef", color: "#0a7d47", marginBottom: 16 }}>{notice}</div>}
+
+      {renewal?.needs_renewal && (
+        <div
+          className="panel"
+          style={{
+            marginBottom: 16, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14,
+            background: renewal.status === "expired" ? "#fdecec" : "#fff3e0",
+            border: `1px solid ${renewal.status === "expired" ? "#f6cccc" : "#ffd59e"}`,
+          }}
+        >
+          <div style={{ fontSize: 30 }}>{renewal.status === "expired" ? "⛔" : "⏳"}</div>
+          <div style={{ flex: "1 1 260px" }}>
+            <div style={{ fontWeight: 800, fontSize: 16, color: renewal.status === "expired" ? "#c0392b" : "#b26a00" }}>
+              {renewal.status === "expired"
+                ? "Your plan has expired"
+                : `Your plan expires in ${renewal.remaining_days} day${renewal.remaining_days === 1 ? "" : "s"}`}
+            </div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+              Expiry: <b>{fmtDate(renewal.expiry_date)}</b>
+              {renewal.renewal_amount > 0 && <> · Renewal: <b>₹{renewal.renewal_amount.toLocaleString("en-IN")}</b> ({renewal.billing_cycle})</>}
+              {renewal.status === "expired" && " — renew now to restore your services."}
+            </div>
+          </div>
+          <button className="btn" onClick={renewNow} style={{ background: renewal.status === "expired" ? "#c0392b" : "#e67e22", borderColor: "transparent", color: "#fff", fontWeight: 700 }}>
+            Renew Now
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <LoadingBlock label="Loading billing…" />
@@ -465,7 +505,7 @@ export default function BillingPage() {
           )}
 
           {/* Available plans */}
-          <div className="panel">
+          <div className="panel" id="billing-plans">
             <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 0 }}>
               <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

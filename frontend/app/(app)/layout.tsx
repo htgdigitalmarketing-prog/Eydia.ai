@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError, User } from "@/lib/api";
+import { api, ApiError, User, ClientNotification } from "@/lib/api";
 import { getToken, clearToken, isImpersonating, stopImpersonation } from "@/lib/auth";
 import { COMMON_NAV, ACCOUNT_NAV, SUPER_ADMIN_NAV, BDM_NAV, visibleItems, groupForPath, NavItem } from "@/lib/nav";
 import { UserContext } from "@/lib/user-context";
@@ -49,6 +49,40 @@ function TopBar({ user, onMenuToggle }: { user: User; onMenuToggle: () => void }
   const [dark, setDark] = useState(false);
   const [fs, setFs] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const isSuper = !!user.is_super_admin;
+  const [notifs, setNotifs] = useState<(ClientNotification & { client?: string | null })[]>([]);
+  const [unread, setUnread] = useState(0);
+
+  const loadNotifs = useCallback(() => {
+    const t = getToken();
+    if (!t) return;
+    const p = isSuper ? api.admin.notifications(t) : api.billing.notifications(t);
+    p.then((r) => { setNotifs(r.notifications); setUnread(r.unread); }).catch(() => {});
+  }, [isSuper]);
+
+  useEffect(() => {
+    // Super admin reads nothing while impersonating a client (client token is live).
+    loadNotifs();
+    const id = setInterval(loadNotifs, 60000);
+    return () => clearInterval(id);
+  }, [loadNotifs]);
+
+  function markRead(n: ClientNotification) {
+    if (n.read) return;
+    const t = getToken();
+    if (!t) return;
+    setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+    setUnread((u) => Math.max(0, u - 1));
+    (isSuper ? api.admin.readNotification(t, n.id) : api.billing.readNotification(t, n.id)).catch(() => {});
+  }
+
+  function markAll() {
+    const t = getToken();
+    if (!t) return;
+    setNotifs((prev) => prev.map((x) => ({ ...x, read: true })));
+    setUnread(0);
+    (isSuper ? api.admin.readAllNotifications(t) : api.billing.readAllNotifications(t)).catch(() => {});
+  }
 
   useEffect(() => {
     let saved: string | null = null;
@@ -83,11 +117,51 @@ function TopBar({ user, onMenuToggle }: { user: User; onMenuToggle: () => void }
         <CreditsChip />
         <AssistantWidget />
         <div style={{ position: "relative" }}>
-          <button className="appbar-btn" title="Notifications" onClick={() => setNotifOpen((v) => !v)}>🔔</button>
+          <button className="appbar-btn" title="Notifications" onClick={() => { setNotifOpen((v) => !v); if (!notifOpen) loadNotifs(); }}>
+            🔔
+            {unread > 0 && (
+              <span style={{ position: "absolute", top: 2, right: 2, minWidth: 16, height: 16, padding: "0 4px", borderRadius: 999, background: "#e53935", color: "#fff", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
+          </button>
           {notifOpen && (
-            <div className="appbar-pop" onMouseLeave={() => setNotifOpen(false)}>
-              <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Notifications</div>
-              <div className="muted" style={{ fontSize: 13 }}>You&apos;re all caught up — no new notifications.</div>
+            <div className="appbar-pop" onMouseLeave={() => setNotifOpen(false)} style={{ width: 340, maxHeight: 440, overflowY: "auto" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>Notifications</div>
+                {unread > 0 && <button className="btn-mini" onClick={markAll} style={{ fontSize: 11 }}>Mark all read</button>}
+              </div>
+              {notifs.length === 0 ? (
+                <div className="muted" style={{ fontSize: 13 }}>You&apos;re all caught up — no new notifications.</div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  {notifs.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => markRead(n)}
+                      style={{
+                        padding: "9px 10px", borderRadius: 8, cursor: "pointer",
+                        background: n.read ? "transparent" : "#eef4ff",
+                        borderLeft: n.read ? "3px solid transparent" : "3px solid #1877f2",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        {!n.read && <span style={{ width: 7, height: 7, borderRadius: 999, background: "#1877f2", flex: "none" }} />}
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{n.title}</div>
+                      </div>
+                      <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{n.body}</div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                        <span className="muted" style={{ fontSize: 11 }}>
+                          {n.created_at ? new Date(n.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
+                        </span>
+                        {isSuper
+                          ? <Link href="/subscriptions" className="btn-mini" style={{ fontSize: 11 }} onClick={() => setNotifOpen(false)}>View client</Link>
+                          : (n.event !== "renewed" && <Link href="/billing" className="btn-mini" style={{ fontSize: 11 }} onClick={() => setNotifOpen(false)}>Renew now</Link>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

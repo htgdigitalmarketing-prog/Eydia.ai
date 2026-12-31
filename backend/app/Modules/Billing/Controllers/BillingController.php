@@ -28,8 +28,23 @@ class BillingController extends Controller
         $subscription = Subscription::with('plan')->latest('id')->first();
         $wallet = $this->walletFor($request);
 
+        $renewal = null;
+        if ($subscription) {
+            $svc = app(\App\Modules\Billing\Services\SubscriptionStatusService::class);
+            $status = $svc->status($subscription, $tenant);
+            $renewal = [
+                'status' => $status,
+                'expiry_date' => $subscription->current_period_end?->toDateString(),
+                'remaining_days' => $svc->remainingDays($subscription),
+                'renewal_amount' => $svc->renewalAmount($subscription),
+                'billing_cycle' => $svc->cycleLabel($subscription),
+                'needs_renewal' => in_array($status, ['expiring_soon', 'expired'], true),
+            ];
+        }
+
         return $this->ok([
             'subscription' => $subscription ? $this->subscriptionArray($subscription) : null,
+            'renewal' => $renewal,
             'wallet' => $this->walletArray($wallet),
             'tenant' => [
                 'status' => $tenant?->status,
@@ -530,22 +545,48 @@ class BillingController extends Controller
     {
         $months = $cycle ? \App\Support\BillingCycle::months($cycle) : ($plan->billing_period === 'yearly' ? 12 : 1);
 
+        $existing = Subscription::latest('id')->first();
+
+        // Treat this as a RENEWAL when there is a prior paid/active period. If the
+        // client renews BEFORE expiry, extend from the existing expiry date; after
+        // expiry, start fresh from now.
+        $isRenewal = $existing && in_array($existing->status, ['active', 'past_due', 'expired'], true)
+            && $existing->current_period_end !== null;
+        $base = ($isRenewal && $existing->current_period_end->isFuture())
+            ? $existing->current_period_end->copy()
+            : now();
+
         $attributes = array_merge([
             'plan_id' => $plan->id,
             'status' => 'active',
             'current_period_start' => now(),
-            'current_period_end' => now()->addMonths($months),
+            'current_period_end' => $base->addMonths($months),
             'cancelled_at' => null,
         ], $gateway);
 
-        $subscription = Subscription::latest('id')->first();
-        if ($subscription) {
-            $subscription->update($attributes);
+        if ($existing) {
+            if ($isRenewal) {
+                $attributes['renewed_at'] = now();
+                $attributes['renewal_count'] = (int) $existing->renewal_count + 1;
+            }
+            $existing->update($attributes);
+            $subscription = $existing;
         } else {
             $subscription = Subscription::create(array_merge($attributes, ['tenant_id' => $tenantId]));
         }
 
-        return $subscription->load('plan');
+        $subscription->load('plan');
+
+        if ($isRenewal) {
+            // Confirm the renewal to the client + super admin (never fatal).
+            try {
+                app(\App\Modules\Billing\Services\SubscriptionNotifier::class)->onRenewal($subscription);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Renewal notification failed: ' . $e->getMessage());
+            }
+        }
+
+        return $subscription;
     }
 
     // ---- helpers ----
