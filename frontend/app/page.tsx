@@ -85,7 +85,7 @@ export default function Landing() {
       <LandingHeader active="/" />
 
       {/* ===== Hero ===== */}
-      <section className="lph-hero">
+      <section className="lph-hero lx-hero">
         <div className="lph-hero-in">
           <div className="lph-hero-copy">
             <span className="lph-pill">Reviews · WhatsApp · Leads</span>
@@ -107,28 +107,33 @@ export default function Landing() {
           </div>
 
           <div className="lph-hero-visual">
-            <div className="lph-hero-glow" />
-            <div className="lph-stage">
-              <DashboardMock />
+            <div className="lx-herostage">
+              {/* Real photograph — a business team at work (licensed, Unsplash). */}
+              <Photo
+                className="lx-photo lx-herophoto"
+                id="photo-1521737604893-d14cc237f11d"
+                w={760} h={620}
+                alt="Business team collaborating around a laptop in a modern office"
+                priority
+              />
 
-              {/* 3D floating channel cards — Google · Meta · Leads */}
-              <div className="lph-chip lph-chip-google">
-                <span className="lph-chip-ic" style={{ background: "#fff" }}>
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.4-.2-2H12v3.8h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-7.8Z"/><path fill="#34A853" d="M12 23c3 0 5.4-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.2V7.2H2.2a11 11 0 0 0 0 9.8l3.6-2.8Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.2 7.2l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>
-                </span>
-                <div><div className="lph-chip-t">Google Reviews</div><div className="lph-chip-s">4.8★ · +126 this month</div></div>
+              {/* Polished, flat product frame overlapping the photo. */}
+              <div className="lx-heroframe">
+                <AnalyticsWindow />
               </div>
 
-              <div className="lph-chip lph-chip-meta">
-                <span className="lph-chip-ic" style={{ background: "linear-gradient(135deg,#25D366,#128C7E)" }}>
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="#fff" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4-4.9-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 .9-2.3.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.2.2-.3.4-.2.7.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.2.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.4.1.2.1.9-.1 1.5Z"/></svg>
+              {/* Small, calm proof badges (no neon, no float). */}
+              <div className="lx-herobadge lx-herobadge-tl">
+                <span className="ic" style={{ background: "#eef4ff" }}>
+                  <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.4-.2-2H12v3.8h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-7.8Z"/><path fill="#34A853" d="M12 23c3 0 5.4-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.2V7.2H2.2a11 11 0 0 0 0 9.8l3.6-2.8Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.2 7.2l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>
                 </span>
-                <div><div className="lph-chip-t">Meta &amp; WhatsApp</div><div className="lph-chip-s">98% auto-reply rate</div></div>
+                <div><div className="t">4.83 ★ rating</div><div className="s">+126 reviews this month</div></div>
               </div>
-
-              <div className="lph-chip lph-chip-leads">
-                <span className="lph-chip-ic" style={{ background: "linear-gradient(135deg,#7b2ff7,#b000f0)" }}>🎯</span>
-                <div><div className="lph-chip-t">Leads captured</div><div className="lph-chip-s">1,240 · +34% this week</div></div>
+              <div className="lx-herobadge lx-herobadge-tr">
+                <span className="ic" style={{ background: "linear-gradient(135deg,#25D366,#128C7E)" }}>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="#fff" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4-4.9-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 .9-2.3.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6c-.2.2-.3.4-.2.7.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.2.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.4.1.2.1.9-.1 1.5Z"/></svg>
+                </span>
+                <div><div className="t">98% auto-replied</div><div className="s">WhatsApp &amp; reviews</div></div>
               </div>
             </div>
           </div>
@@ -254,8 +259,79 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ===== Product showcase: WhatsApp · GBP · Analytics ===== */}
+      <section className="lph-sec">
+        <div className="lph-wrap">
+          <div className="lph-eyebrow">SEE IT IN ACTION</div>
+          <h2 className="lph-h2">The platform your team will actually use</h2>
+          <p className="lph-sub">Real conversations, real reviews, real numbers — handled from one clean dashboard.</p>
+
+          <div style={{ marginTop: 48 }}>
+            {/* WhatsApp automation */}
+            <div className="lx-show">
+              <div className="lx-show-visual">
+                <WhatsAppPhone />
+                <Photo className="lx-photo lx-show-photo br" id="photo-1573496359142-b8d87734a5a2" w={240} h={240}
+                  alt="Customer support executive replying to messages on a laptop" />
+              </div>
+              <div className="lx-show-copy">
+                <div className="lx-show-ey">WHATSAPP ENGAGEMENT</div>
+                <h3>Reply to every customer in seconds</h3>
+                <p>Official WhatsApp Business API, a shared team inbox and a 24/7 AI chatbot that answers enquiries, books appointments and routes hot leads — even while you sleep.</p>
+                <ul>
+                  <li>AI auto-replies with your brand voice &amp; approved templates</li>
+                  <li>Broadcasts &amp; drip campaigns with delivery reports</li>
+                  <li>Owner takeover any chat — AI resumes after 15 minutes</li>
+                </ul>
+                <Link href="/whatsapp-marketing" className="lph-btn lph-btn-outline">Explore WhatsApp →</Link>
+              </div>
+            </div>
+
+            {/* Google Business Profile */}
+            <div className="lx-show rev">
+              <div className="lx-show-visual">
+                <GbpWindow />
+                <Photo className="lx-photo lx-show-photo bl" id="photo-1560250097-0b93528c311a" w={240} h={240}
+                  alt="Business owner reviewing their Google Business Profile on a tablet" />
+              </div>
+              <div className="lx-show-copy">
+                <div className="lx-show-ey">GOOGLE REVIEWS &amp; GBP</div>
+                <h3>Own your local reputation on Google</h3>
+                <p>Reply to every review in seconds with on-brand AI, publish Google posts &amp; photos across locations, and track your rank on a real geo-grid — all from Eydia.</p>
+                <ul>
+                  <li>AI review replies that match your tone</li>
+                  <li>Live rating, sentiment &amp; profile health score</li>
+                  <li>Local rank tracking across every location</li>
+                </ul>
+                <Link href="/google-business-profile" className="lph-btn lph-btn-outline">Explore Google Reviews →</Link>
+              </div>
+            </div>
+
+            {/* Analytics */}
+            <div className="lx-show">
+              <div className="lx-show-visual">
+                <AnalyticsWindow big />
+                <Photo className="lx-photo lx-show-photo br" id="photo-1556761175-b413da4baf72" w={240} h={240}
+                  alt="Marketing team reviewing performance analytics together" />
+              </div>
+              <div className="lx-show-copy">
+                <div className="lx-show-ey">ANALYTICS &amp; REPORTING</div>
+                <h3>See what&apos;s driving growth</h3>
+                <p>One dashboard brings your ratings, reply rates, conversations and leads together — scored by intent, with revenue tracked by source so nothing slips.</p>
+                <ul>
+                  <li>Ratings &amp; leads trend at a glance</li>
+                  <li>Lead pipeline with automatic follow-ups</li>
+                  <li>Revenue &amp; conversions by channel</li>
+                </ul>
+                <Link href="/features" className="lph-btn lph-btn-outline">See all features →</Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ===== Features ===== */}
-      <section id="features" className="lph-sec">
+      <section id="features" className="lph-sec lph-sec-soft">
         <div className="lph-wrap">
           <div className="lph-eyebrow">FEATURES</div>
           <h2 className="lph-h2">Everything you need to grow locally</h2>
@@ -276,7 +352,7 @@ export default function Landing() {
       </section>
 
       {/* ===== One platform ===== */}
-      <section className="lph-sec lph-sec-soft">
+      <section className="lph-sec">
         <div className="lph-wrap">
           <div className="lph-eyebrow">ONE PLATFORM</div>
           <h2 className="lph-h2">All your local marketing, unified</h2>
@@ -394,25 +470,105 @@ export default function Landing() {
   );
 }
 
-/* Hero dashboard mockup — "Advanced Reports" card reflecting Google, WhatsApp & Leads. */
-function DashboardMock() {
-  const bars = [38, 46, 42, 58, 66, 72, 68, 82];
+/* ── Real photograph via the Unsplash CDN (licensed, free for commercial use).
+   `auto=format,compress` makes the CDN serve AVIF/WebP to browsers that support
+   them. Lazy-loaded below the fold; if a photo ever fails it fades out, leaving a
+   subtle branded tint instead of a broken-image icon. */
+function Photo({ id, w, h, alt, className = "", priority = false }: { id: string; w: number; h: number; alt: string; className?: string; priority?: boolean }) {
+  const src = `https://images.unsplash.com/${id}?auto=format,compress&fit=crop&w=${w}&h=${h}&q=72`;
   return (
-    <div className="lph-mock">
-      <div className="lph-mock-head">
-        <div className="lph-mock-dots"><span /><span /><span /></div>
-        <span className="lph-mock-title">Advanced Reports</span>
+    <div className={className} style={{ aspectRatio: `${w} / ${h}` }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        width={w}
+        height={h}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        onError={(e) => { (e.currentTarget.parentElement as HTMLElement)?.classList.add("is-broken"); }}
+      />
+    </div>
+  );
+}
+
+/* Polished, flat analytics window — a realistic preview of the Eydia dashboard. */
+function AnalyticsWindow({ big = false }: { big?: boolean }) {
+  const bars = [40, 48, 44, 60, 66, 74, 70, 84];
+  return (
+    <div className="lx-win" style={big ? { maxWidth: 440, margin: "0 auto" } : undefined}>
+      <div className="lx-win-bar">
+        <div className="lx-win-dots"><i /><i /><i /></div>
+        <span className="lx-win-url">app.eydia.in/reports</span>
       </div>
-      <div className="lph-mock-stats">
-        <div className="lph-mock-stat"><span className="k">AVG RATING</span><b>4.83</b></div>
-        <div className="lph-mock-stat"><span className="k">REVIEWS</span><b>1,862</b></div>
-        <div className="lph-mock-stat"><span className="k">REPLY RATE</span><b className="pos">98%</b></div>
-        <div className="lph-mock-stat"><span className="k">NEW LEADS</span><b className="pos">+34%</b></div>
+      <div className="lx-win-body">
+        <div className="lx-an-stats">
+          <div className="lx-an-stat"><div className="k">AVG RATING</div><div className="v">4.83</div></div>
+          <div className="lx-an-stat"><div className="k">REVIEWS</div><div className="v">1,862</div></div>
+          <div className="lx-an-stat"><div className="k">REPLY RATE</div><div className="v pos">98%</div></div>
+          <div className="lx-an-stat"><div className="k">NEW LEADS</div><div className="v pos">+34%</div></div>
+        </div>
+        <div className="lx-an-trend">
+          <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: ".04em", color: "var(--muted)" }}>RATINGS &amp; LEADS TREND</div>
+          <div className="lx-an-bars">{bars.map((hh, i) => <i key={i} style={{ height: `${hh}%` }} />)}</div>
+        </div>
       </div>
-      <div className="lph-mock-trend">
-        <span className="lbl">RATINGS &amp; LEADS TREND</span>
-        <div className="lph-mock-bars">
-          {bars.map((h, i) => <div key={i} style={{ height: `${h}%` }} />)}
+    </div>
+  );
+}
+
+/* WhatsApp conversation preview inside a clean phone frame. */
+function WhatsAppPhone() {
+  return (
+    <div className="lx-phone">
+      <div className="lx-phone-screen">
+        <div className="lx-wa-top">
+          <span className="av">🏬</span>
+          <div><div className="nm">Sharma Electronics</div><div className="st">online · replies instantly</div></div>
+        </div>
+        <div className="lx-wa-body">
+          <div className="lx-wa-b lx-wa-in">Hi! Do you have the 1.5 ton inverter AC in stock?<span className="meta">10:24</span></div>
+          <div className="lx-wa-tag">⚡ AI auto-reply</div>
+          <div className="lx-wa-b lx-wa-out">Yes, we do! It&apos;s ₹34,990 with free installation. Would you like to book a visit today?<span className="meta">10:24 ✓✓</span></div>
+          <div className="lx-wa-b lx-wa-in">Yes please, around 5pm.<span className="meta">10:25</span></div>
+          <div className="lx-wa-b lx-wa-out">Booked for 5:00 PM ✅ Our team will call to confirm. Thank you!<span className="meta">10:25 ✓✓</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Google Business Profile review-management preview inside a browser window. */
+function GbpWindow() {
+  return (
+    <div className="lx-win">
+      <div className="lx-win-bar">
+        <div className="lx-win-dots"><i /><i /><i /></div>
+        <span className="lx-win-url">app.eydia.in/gbp</span>
+      </div>
+      <div className="lx-win-body">
+        <div className="lx-gbp-head">
+          <span className="lx-gbp-logo">S</span>
+          <div>
+            <div className="lx-gbp-name">Sharma Electronics</div>
+            <div className="lx-gbp-meta">★ 4.8 · 1,862 reviews · Delhi</div>
+          </div>
+        </div>
+        <div className="lx-rev">
+          <div className="lx-rev-top">
+            <span className="lx-rev-av">RK</span>
+            <div style={{ lineHeight: 1.2 }}><div style={{ fontSize: 12, fontWeight: 700 }}>Rohit Kumar</div><div className="lx-rev-stars">★★★★★</div></div>
+          </div>
+          <p className="lx-rev-txt">Great service and genuinely helpful staff. Installation was quick!</p>
+          <div className="lx-rev-reply"><span className="ai">⚡ AI reply</span><span className="txt">Thank you, Rohit! We&apos;re glad we could help. 🙏</span></div>
+        </div>
+        <div className="lx-rev">
+          <div className="lx-rev-top">
+            <span className="lx-rev-av">AP</span>
+            <div style={{ lineHeight: 1.2 }}><div style={{ fontSize: 12, fontWeight: 700 }}>Anita Patel</div><div className="lx-rev-stars">★★★★★</div></div>
+          </div>
+          <p className="lx-rev-txt">Best prices in the area and same-day delivery. Highly recommend.</p>
+          <div className="lx-rev-reply"><span className="ai">⚡ AI reply</span><span className="txt">Thanks so much, Anita! See you again soon. 😊</span></div>
         </div>
       </div>
     </div>
