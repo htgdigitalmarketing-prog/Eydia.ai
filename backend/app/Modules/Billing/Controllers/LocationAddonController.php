@@ -27,19 +27,46 @@ class LocationAddonController extends Controller
 {
     public function __construct(private readonly GbpSlotService $slots) {}
 
+    /**
+     * Whole months left on the tenant's current plan (rounded up, min 1). The
+     * per-location price is charged per month for the months remaining, so an
+     * extra location costs the same for the time it is actually usable and its
+     * billing lines up with the plan's expiry. No active term → a single month.
+     */
+    private function remainingMonths(int $tenantId): int
+    {
+        $sub = \App\Models\Subscription::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('status', ['active', 'trialing'])
+            ->latest('id')
+            ->first();
+
+        $end = $sub?->current_period_end;
+        if (! $end || $end->isPast()) {
+            return 1;
+        }
+
+        return max(1, (int) ceil(now()->floatDiffInMonths($end)));
+    }
+
     /** Current per-location price + this tenant's slot usage (for the Buy UI). */
     public function info(Request $request): JsonResponse
     {
         $tenantId = (int) $request->user()->tenant_id;
         $s = BillingSetting::current();
-        $price = (float) $s->location_price;
+        $monthly = (float) $s->location_price;
         $rate = (int) $s->location_gst_rate;
+        $months = $this->remainingMonths($tenantId);
 
         $limit = $this->slots->limit($tenantId); // null = unlimited
 
         return $this->ok([
-            'configured' => $price > 0,
-            'price' => $price,
+            'configured' => $monthly > 0,
+            // `price` is the amount charged per location now (monthly rate × the
+            // months left on the plan); the UI can show the breakdown below it.
+            'price' => round($monthly * $months, 2),
+            'monthly_price' => $monthly,
+            'months' => $months,
             'gst_rate' => $rate,
             'currency' => 'INR',
             'limit' => $limit,
@@ -56,10 +83,10 @@ class LocationAddonController extends Controller
         $qty = (int) $data['quantity'];
 
         $s = BillingSetting::current();
-        $price = (float) $s->location_price;
+        $monthly = (float) $s->location_price;
         $rate = (int) $s->location_gst_rate;
 
-        if ($price <= 0) {
+        if ($monthly <= 0) {
             return $this->fail('Extra locations are not available for purchase right now. Please contact support.', [], 503);
         }
 
@@ -74,6 +101,10 @@ class LocationAddonController extends Controller
             return $this->fail('Online payments are not configured. Please contact support.', [], 503);
         }
 
+        // Charge the per-location monthly rate for the months left on the plan, so
+        // the price matches how long the extra location is usable.
+        $months = $this->remainingMonths($tenantId);
+        $price = $monthly * $months;
         $g = Gst::inclusivePaise($price * $qty, $rate);
 
         $response = Http::withBasicAuth($key, $secret)->acceptJson()
@@ -85,6 +116,7 @@ class LocationAddonController extends Controller
                     'type' => 'location_addon',
                     'quantity' => (string) $qty,
                     'tenant_id' => (string) $tenantId,
+                    'months' => (string) $months,
                 ],
             ]);
 
@@ -104,6 +136,8 @@ class LocationAddonController extends Controller
             'key_id' => $key,
             'quantity' => $qty,
             'price' => $price,
+            'monthly_price' => $monthly,
+            'months' => $months,
         ]);
     }
 

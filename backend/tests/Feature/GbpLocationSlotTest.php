@@ -159,6 +159,27 @@ class GbpLocationSlotTest extends TestCase
         $this->assertSame(5, app(\App\Modules\Gbp\Services\GbpSlotService::class)->limit($owner->tenant_id));
     }
 
+    /**
+     * An extra location is priced at the super-admin per-location MONTHLY rate
+     * times the whole months left on the plan, so a plan expiring in 3 months
+     * charges 3× the monthly price (e.g. ₹1000/mo → ₹3000).
+     */
+    public function test_location_addon_price_is_prorated_to_remaining_plan_months(): void
+    {
+        $owner = $this->owner(locationLimit: 2);
+        Subscription::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)
+            ->update(['current_period_end' => now()->addMonths(3)]);
+
+        $s = \App\Models\BillingSetting::current();
+        $s->update(['location_price' => 1000, 'location_gst_rate' => 18]);
+
+        $res = $this->actingAs($owner, 'api')->getJson('/api/v1/locations/addon')->assertOk();
+
+        $this->assertSame(3, $res->json('data.months'));
+        $this->assertEqualsWithDelta(1000.0, (float) $res->json('data.monthly_price'), 0.01);
+        $this->assertEqualsWithDelta(3000.0, (float) $res->json('data.price'), 0.01);
+    }
+
     public function test_overview_exposes_limit_and_connection_state(): void
     {
         $owner = $this->owner(locationLimit: 2);

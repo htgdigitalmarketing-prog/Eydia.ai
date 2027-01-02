@@ -32,10 +32,17 @@ class EnsureTenant
 
         // Read the tenant fresh from the DB rather than a possibly-cached relation:
         // suspension must be enforced against current state, not a stale copy.
-        $tenant = $user->tenant_id !== null ? $user->tenant()->first() : null;
+        // withTrashed so a soft-deleted workspace is still detected (and refused)
+        // rather than silently read as "no tenant".
+        $tenant = $user->tenant_id !== null ? $user->tenant()->withTrashed()->first() : null;
 
-        if ($tenant === null) {
-            return $this->fail('No tenant is associated with this account.', [], 403);
+        // No workspace, or its workspace was deleted → the account is unusable.
+        // Sign out cleanly (like EnsureActiveUser) instead of dead-ending every
+        // request on a 403; the app logs the user out and shows the login screen.
+        if ($tenant === null || $tenant->trashed()) {
+            auth('api')->logout();
+
+            return $this->fail('This account is no longer active.', [], 401, 'account_inactive');
         }
 
         if ($tenant->isSuspended()) {

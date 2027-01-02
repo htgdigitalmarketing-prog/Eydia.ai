@@ -484,6 +484,17 @@ class CompanyController extends Controller
         $tenantId = $tenant->id;
         $tenant->delete();
 
+        // Soft-delete the workspace's users too, so none is left able to sign in to
+        // a company that no longer exists. Without this they stayed "active" against
+        // a soft-deleted tenant and every request dead-ended on "No tenant is
+        // associated with this account"; now EnsureActiveUser signs them out (401).
+        // Records (invoices/payments) are separate rows and are retained.
+        $users = User::withoutGlobalScopes()->where('tenant_id', $tenantId)->get();
+        foreach ($users as $u) {
+            \App\Models\DeviceToken::forgetUser($u->id); // stop mobile pushes
+            $u->delete(); // soft delete
+        }
+
         // Deleting the whole company must also stop its Razorpay autopay (bg retries).
         \App\Jobs\CancelTenantAutopay::dispatch($tenantId);
 

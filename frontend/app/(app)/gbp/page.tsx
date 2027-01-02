@@ -624,6 +624,8 @@ function BuyLocationModal({ onClose, onPurchased }: { onClose: () => void; onPur
   }, []);
 
   const price = info?.price ?? 0;
+  const months = info?.months ?? 1;
+  const monthly = info?.monthly_price ?? price;
   const total = price * qty;
 
   async function buy() {
@@ -680,7 +682,10 @@ function BuyLocationModal({ onClose, onPurchased }: { onClose: () => void; onPur
             <>
               <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
                 You&apos;re using <strong style={{ color: "var(--text)" }}>{info.used}</strong>{info.limit != null ? ` of ${info.limit}` : ""} location slots.
-                Buy more to connect additional Google Business Profiles. Each location is a one-time payment.
+                Buy more to connect additional Google Business Profiles.
+                {months > 1
+                  ? ` Priced for the ${months} month${months === 1 ? "" : "s"} left on your plan, so it lines up with your plan's expiry.`
+                  : " One-time payment for the current plan period."}
               </p>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "14px 0", padding: "12px 14px", border: "1px solid var(--border)", borderRadius: 12 }}>
                 <span style={{ fontWeight: 700, fontSize: 14 }}>How many locations?</span>
@@ -690,6 +695,12 @@ function BuyLocationModal({ onClose, onPurchased }: { onClose: () => void; onPur
                   <button className="btn-mini" style={{ width: 32, height: 32, fontSize: 18, padding: 0 }} disabled={qty >= 100} onClick={() => setQty((q) => Math.min(100, q + 1))}>+</button>
                 </div>
               </div>
+              {months > 1 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 2 }}>
+                  <span className="muted">{inr(monthly)}/mo × {months} month{months === 1 ? "" : "s"}</span>
+                  <span className="muted">= {inr(price)} per location</span>
+                </div>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginBottom: 4 }}>
                 <span className="muted">{inr(price)} × {qty} location{qty === 1 ? "" : "s"}</span>
                 <span className="muted">incl. {info.gst_rate}% GST</span>

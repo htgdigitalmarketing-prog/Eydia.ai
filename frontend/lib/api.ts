@@ -1564,7 +1564,9 @@ export type AdminBillingSettings = {
 
 export type LocationAddonInfo = {
   configured: boolean;
-  price: number;
+  price: number;          // charged per location now (monthly × months left)
+  monthly_price?: number; // admin-set per-location monthly rate
+  months?: number;        // whole months left on the plan (what `price` covers)
   gst_rate: number;
   currency: string;
   limit: number | null;   // null = unlimited
