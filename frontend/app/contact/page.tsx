@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { LandingHeader, LandingFooter } from "@/components/landing-kit";
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
@@ -10,21 +10,7 @@ export default function ContactPage() {
 
   return (
     <div className="lp">
-      {/* Top bar */}
-      <header className="lp-topbar">
-        <div className="lp-topbar-in">
-          <Link href="/" className="brand-lockup" style={{ textDecoration: "none" }}>
-            <span className="brand-mark">e</span>
-            <span className="brand-word" style={{ fontSize: 20 }}>Eydia.ai</span>
-          </Link>
-          <nav className="lp-topnav">
-            <Link href="/#how">How it works</Link>
-            <Link href="/#pricing">Pricing</Link>
-            <Link href="/about">About</Link>
-            <Link href="/login" className="lp-btn lp-btn-primary">Login →</Link>
-          </nav>
-        </div>
-      </header>
+      <LandingHeader active="/contact" />
 
       <section className="lp-hero" style={{ paddingBottom: 56 }}>
         <div className="lp-wrap lp-hero-grid">
@@ -77,12 +63,7 @@ export default function ContactPage() {
         </div>
       </section>
 
-      <footer className="lp-foot">
-        <div className="lp-foot-bottom" style={{ borderTop: "none", marginTop: 0, justifyContent: "center", gap: 18 }}>
-          <span>© {new Date().getFullYear()} Eydia.ai — Automate · Engage · Grow</span>
-          <span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · <Link href="/pricing-policy">Pricing</Link></span>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

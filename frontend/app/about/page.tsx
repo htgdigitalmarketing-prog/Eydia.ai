@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LandingHeader, LandingFooter } from "@/components/landing-kit";
 
 export const metadata = { title: "About · Eydia.ai" };
 
@@ -22,26 +23,12 @@ const WHY = [
 export default function AboutUs() {
   return (
     <div className="lp">
-      {/* Top bar */}
-      <header className="lp-topbar">
-        <div className="lp-topbar-in">
-          <Link href="/" className="brand-lockup" style={{ textDecoration: "none" }}>
-            <span className="brand-mark">e</span>
-            <span className="brand-word" style={{ fontSize: 20 }}>Eydia.ai</span>
-          </Link>
-          <nav className="lp-topnav">
-            <Link href="/#how">How it works</Link>
-            <Link href="/#pricing">Pricing</Link>
-            <Link href="/contact">Contact</Link>
-            <Link href="/login" className="lp-btn lp-btn-primary">Login →</Link>
-          </nav>
-        </div>
-      </header>
+      <LandingHeader active="/about" />
 
       {/* Hero band */}
-      <section className="lp-final" style={{ padding: "56px 24px" }}>
+      <section className="lp-final" style={{ padding: "64px 24px" }}>
         <span className="lp-eyebrow" style={{ color: "rgba(255,255,255,.85)" }}>About us</span>
-        <h2>AI marketing agents for local businesses.</h2>
+        <h2>AI marketing agents for <span className="ex-mark" style={{ color: "var(--ex-navy)" }}>local businesses</span></h2>
         <p>Eydia.ai unifies WhatsApp, Google reviews and leads into one intelligent workspace.</p>
       </section>
 
@@ -89,13 +76,7 @@ export default function AboutUs() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="lp-foot">
-        <div className="lp-foot-bottom" style={{ borderTop: "none", marginTop: 0, justifyContent: "center", gap: 18 }}>
-          <span>© {new Date().getFullYear()} Eydia.ai — Automate · Engage · Grow</span>
-          <span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · <Link href="/pricing-policy">Pricing</Link> · <Link href="/cancellation-policy">Refund</Link></span>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

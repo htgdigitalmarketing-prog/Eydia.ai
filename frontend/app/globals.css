@@ -2027,3 +2027,29 @@ a:hover { text-decoration: underline; }
   .ex-stat .n { font-size: 26px; }
   .ex-jobc { padding: 22px; }
 }
+
+/* ===== Landing pages → homepage yellow/navy signatures ===== */
+/* Hero emphasis → solid yellow highlight (like homepage .ex-mark) */
+.lph-hero .lph-grad-text,
+.lph-hero .lph-h1 .accent,
+.lp-hero .lp-h1 .accent {
+  background: var(--ex-yellow) !important;
+  -webkit-text-fill-color: var(--ex-navy) !important;
+  color: var(--ex-navy) !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  border-radius: 6px;
+  padding: 0 .1em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Hero stat strip → navy bar with yellow numbers (homepage stats bar) */
+.lph-stats { background: var(--ex-navy) !important; border-bottom: none !important; }
+.lph-stats .lph-stat-v {
+  background: none !important;
+  -webkit-text-fill-color: var(--ex-yellow) !important;
+  color: var(--ex-yellow) !important;
+  font-family: 'Baloo 2', sans-serif;
+}
+.lph-stats .lph-stat-l { color: rgba(255,255,255,.72) !important; }
