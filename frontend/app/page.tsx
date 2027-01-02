@@ -234,6 +234,13 @@ export default function Landing() {
                       </button>
                     );
                   })}
+
+                  <div className="ex-plan-trust">
+                    <span>🔒 7-day full refund</span>
+                    <span>✅ Cancel anytime</span>
+                    <span>🧾 GST included</span>
+                    <span>📱 Android &amp; iPhone app</span>
+                  </div>
                 </div>
 
                 {/* Right: order summary */}

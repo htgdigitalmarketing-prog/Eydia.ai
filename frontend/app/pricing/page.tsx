@@ -83,7 +83,7 @@ export default function PricingPage() {
       <style>{`
         .pr-wrap{max-width:1040px;margin:0 auto;padding:0 20px;}
         .pr-card{background:#fff;border:1px solid #eceef6;border-radius:20px;}
-        .pr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+        .pr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:start;}
         .pr-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;font-weight:700;text-decoration:none;cursor:pointer;}
         @media(max-width:860px){.pr-grid{grid-template-columns:1fr;}}
       `}</style>
@@ -142,7 +142,7 @@ export default function PricingPage() {
                     ...(focus && focused ? { transform: "scale(1.02)" } : {}),
                   }}>
                     {featured && <span style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: grad, color: "#fff", fontSize: 11.5, fontWeight: 800, padding: "4px 12px", borderRadius: 999 }}>{focus && focused ? "YOUR PLAN" : "MOST POPULAR"}</span>}
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#4c57d8", textTransform: "uppercase", letterSpacing: ".06em" }}>{p.name}</div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: "#4322d0", textTransform: "uppercase", letterSpacing: ".06em" }}>{p.name}</div>
                     {p.description && <div style={{ color: "#7b8498", fontSize: 13, marginTop: 4, minHeight: 34 }}>{p.description}</div>}
                     <div style={{ margin: "14px 0 2px", display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 38, fontWeight: 900 }}>{total === 0 ? "Free" : inr(perMonth)}</span>

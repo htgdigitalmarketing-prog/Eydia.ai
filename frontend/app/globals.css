@@ -1789,6 +1789,8 @@ a:hover { text-decoration: underline; }
 .ex-plan-price { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 22px; white-space: nowrap; }
 .ex-plan-price span { font-size: 14px; font-weight: 600; color: var(--ex-muted-2); }
 .ex-plan-desc { font-size: 14px; color: var(--ex-muted); margin-top: 4px; }
+.ex-plan-trust { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 22px; padding-left: 4px; }
+.ex-plan-trust span { font-size: 13.5px; font-weight: 600; color: var(--ex-muted); font-family: 'Hind', sans-serif; }
 .ex-badge-best { font-size: 12px; font-weight: 700; color: var(--ex-navy); background: var(--ex-yellow); border-radius: 999px; padding: 3px 11px; font-family: 'Baloo 2', sans-serif; }
 
 /* Order summary */
