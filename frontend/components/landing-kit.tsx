@@ -47,12 +47,12 @@ function useSite(): SiteInfo {
 }
 
 const NAV = [
-  { href: "/", label: "Home" },
   { href: "/whatsapp-marketing", label: "WhatsApp" },
-  { href: "/google-business-profile", label: "GBP AI Master" },
+  { href: "/google-business-profile", label: "Google Reviews" },
   { href: "/features", label: "Features" },
-  { href: "/our-work", label: "Our Work" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/our-work", label: "Our work" },
+  { href: "/contact", label: "Contact" },
 ];
 
 const APP_IOS = "https://apps.apple.com/in/app/eydia/id6834357608";

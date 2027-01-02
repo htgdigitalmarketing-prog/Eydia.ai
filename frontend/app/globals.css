@@ -1689,7 +1689,7 @@ a:hover { text-decoration: underline; }
 .ex-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--ex-purple); font-family: 'Hind', sans-serif; }
 .ex-h2 { font-size: 38px; line-height: 1.12; margin: 6px 0 0; font-weight: 800; }
 .ex-lead { font-size: 17px; color: var(--ex-muted); line-height: 1.6; }
-.ex-mark { background-image: linear-gradient(var(--ex-yellow), var(--ex-yellow)); background-repeat: no-repeat; background-position: 0 92%; background-size: 100% 40%; padding: 0 .06em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ex-mark { background: var(--ex-yellow); border-radius: 6px; padding: 0 .1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 /* Buttons */
 .ex-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
@@ -1758,14 +1758,13 @@ a:hover { text-decoration: underline; }
 .ex-tag-warm { font-size: 11px; font-weight: 700; color: #a86400; background: var(--ex-yellow-s); border-radius: 999px; padding: 3px 10px; font-family: 'Baloo 2', sans-serif; }
 
 /* ---------- Team band ---------- */
-.ex-team { background: var(--ex-navy); color: #fff; border-radius: 28px; padding: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
-.ex-team h2 { color: #fff; font-size: 36px; margin: 0; }
-.ex-team .rt b { color: var(--ex-yellow); }
-.ex-team p { color: rgba(255,255,255,.82); font-size: 16px; margin: 14px 0 22px; }
-.ex-team-stats { display: flex; gap: 36px; flex-wrap: wrap; }
-.ex-team-stat .v { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 38px; color: var(--ex-yellow); line-height: 1; }
-.ex-team-stat .l { font-size: 13.5px; color: rgba(255,255,255,.8); margin-top: 6px; }
-.ex-team-img { border-radius: 18px; overflow: hidden; }
+.ex-team { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.ex-team h2 { margin: 0; }
+.ex-team .rt p { margin: 16px 0 22px; }
+.ex-team-stats { display: flex; gap: 40px; flex-wrap: wrap; margin-top: 22px; }
+.ex-team-stat .v { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 34px; color: var(--ex-purple); line-height: 1; }
+.ex-team-stat .l { font-size: 13.5px; color: var(--ex-muted); margin-top: 6px; max-width: 180px; }
+.ex-team-img { border-radius: 22px; overflow: hidden; background: var(--ex-lav-2); }
 .ex-team-img img { width: 100%; display: block; }
 
 /* ---------- Pricing ---------- */
@@ -1948,3 +1947,83 @@ a:hover { text-decoration: underline; }
 .legal h2 { font-family: 'Baloo 2', sans-serif; font-weight: 700; color: var(--ex-navy); font-size: 21px; margin-top: 30px; }
 .legal a { color: var(--ex-purple); }
 .legal strong { color: var(--ex-navy); }
+
+/* ========== Homepage exact-match additions (PDF design) ========== */
+.ex-h2-left { text-align: left; }
+.ex-chat-head { display: flex; flex-direction: column; margin-bottom: 8px; }
+.ex-chat-head b { font-family: 'Baloo 2', sans-serif; font-size: 14px; color: var(--ex-navy); line-height: 1.2; }
+.ex-chat-head span { font-size: 11.5px; color: var(--ex-muted-2); }
+
+/* Stats bar (navy) */
+.ex-stats { background: var(--ex-navy); }
+.ex-stats-in { display: flex; justify-content: space-between; gap: 20px 30px; padding: 26px 0; flex-wrap: wrap; }
+.ex-stat { display: flex; align-items: center; gap: 12px; }
+.ex-stat .n { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 32px; color: var(--ex-yellow); line-height: 1; }
+.ex-stat .tl { display: flex; flex-direction: column; }
+.ex-stat .tl b { color: #fff; font-size: 14px; font-family: 'Baloo 2', sans-serif; line-height: 1.2; }
+.ex-stat .tl span { color: rgba(255,255,255,.66); font-size: 12.5px; }
+
+/* Three daily jobs — 2 cards + 1 wide */
+.ex-jobs2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 28px; }
+.ex-jobc { border-radius: 22px; padding: 30px; display: flex; flex-direction: column; }
+.ex-jobc.green { background: var(--ex-green-bg); }
+.ex-jobc.yellow { background: #fdf0cf; }
+.ex-jobc.lav { background: var(--ex-lav); }
+.ex-jobc.wide { grid-column: 1 / -1; }
+.ex-jobc h3 { font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 22px; color: var(--ex-navy); margin: 0 0 10px; }
+.ex-jobc p { font-size: 15px; color: var(--ex-navy-2); line-height: 1.6; margin: 0 0 16px; }
+.ex-jobc .ex-job-also { font-size: 13.5px; color: var(--ex-muted); margin: 2px 0 14px; }
+.ex-jobc .ex-mini, .ex-jobc .ex-rev { background: #fff; border: 1px solid rgba(23,18,63,.06); border-radius: 16px; padding: 14px; margin: 0 0 16px; }
+.ex-rev { }
+.ex-jobc-wide-in { display: grid; grid-template-columns: 1fr 1.25fr; gap: 34px; align-items: center; }
+.ex-jobc.wide p { margin-bottom: 0; }
+.ex-leadlist { display: grid; gap: 10px; }
+.ex-leadrow .q { font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 14px; color: var(--ex-navy); flex: 1; }
+.ex-leadrow .src { font-size: 12.5px; color: var(--ex-muted-2); min-width: 72px; text-align: right; }
+.ex-tag-new { font-size: 11px; font-weight: 700; color: var(--ex-muted); background: #eceaf6; border-radius: 999px; padding: 3px 10px; font-family: 'Baloo 2', sans-serif; white-space: nowrap; }
+.ex-leadlist-cap { font-size: 12.5px; color: var(--ex-muted-2); margin-top: 10px; }
+
+/* Pricing (navy) */
+.ex-pricebg { background: var(--ex-navy); }
+.ex-toggle-dark { display: inline-flex; gap: 6px; background: rgba(255,255,255,.1); margin: 24px 0 0; }
+.ex-toggle-dark button { color: #fff; }
+.ex-toggle-dark button .o { color: rgba(255,255,255,.7); }
+.ex-toggle-dark button.on { background: #fff; color: var(--ex-navy); }
+.ex-toggle-dark button.on .o { color: var(--ex-purple); }
+.ex-pricebg .ex-order { background: #fff; }
+.ex-order-sub { font-size: 12.5px; color: var(--ex-muted-2); margin-top: 4px; }
+.ex-order-label { display: block; font-size: 13px; font-weight: 700; color: var(--ex-navy); margin: 18px 0 8px; font-family: 'Hind', sans-serif; }
+.ex-phone { display: flex; gap: 8px; margin-bottom: 14px; }
+.ex-phone .cc { display: grid; place-items: center; background: var(--ex-lav); border: 2px solid var(--ex-line-2); border-radius: 12px; padding: 0 14px; font-weight: 700; color: var(--ex-navy); font-family: 'Baloo 2', sans-serif; }
+.ex-phone input { flex: 1; box-sizing: border-box; border: 2px solid var(--ex-line-2); border-radius: 12px; padding: 12px 14px; font-size: 15px; font-family: 'Hind', sans-serif; background: #fff; }
+.ex-phone input:focus { outline: none; border-color: var(--ex-purple); }
+.ex-inplan { margin-top: 30px; }
+.ex-inplan .lbl { font-family: 'Baloo 2', sans-serif; font-weight: 700; color: var(--ex-yellow); font-size: 14px; }
+.ex-inplan-list { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 12px; }
+.ex-inplan-item { position: relative; padding-left: 24px; color: rgba(255,255,255,.92); font-size: 13.5px; }
+.ex-inplan-item::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--ex-yellow); font-weight: 800; }
+
+/* After you buy */
+.ex-after { display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: start; }
+.ex-after-steps { list-style: none; margin: 0; padding: 0; }
+.ex-after-steps li { display: flex; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--ex-line); font-size: 15px; color: var(--ex-navy-2); line-height: 1.6; }
+.ex-after-steps li:last-child { border-bottom: none; }
+.ex-after-steps .n { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 22px; color: var(--ex-purple); flex: none; }
+.ex-after-steps b { color: var(--ex-navy); }
+
+/* Before you buy */
+.ex-before { display: grid; grid-template-columns: 300px 1fr; gap: 40px; align-items: start; }
+.ex-before-left .ex-lead { margin: 14px 0 20px; }
+
+/* Clients inline line */
+.ex-clients-line { margin-top: 32px; font-size: 15px; color: var(--ex-muted); line-height: 1.75; }
+.ex-clients-line b { color: var(--ex-navy); }
+
+@media (max-width: 960px) {
+  .ex-jobs2, .ex-jobc-wide-in, .ex-after, .ex-before { grid-template-columns: 1fr; gap: 22px; }
+  .ex-stats-in { gap: 16px 22px; }
+}
+@media (max-width: 520px) {
+  .ex-stat .n { font-size: 26px; }
+  .ex-jobc { padding: 22px; }
+}
