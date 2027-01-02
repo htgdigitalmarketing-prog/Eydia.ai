@@ -25,7 +25,10 @@ class FollowUpService
     private const DEFAULT_MESSAGE = 'Hi! Aap aage process karna chahte hain? '
         . 'Agar koi sawaal ho to bataiye, hum aapki madad ke liye yahin hain.';
 
-    public function __construct(private readonly WhatsAppMessageService $messages) {}
+    public function __construct(
+        private readonly WhatsAppMessageService $messages,
+        private readonly \App\Modules\Billing\Services\PlanLimitService $plans,
+    ) {}
 
     /** Send every follow-up that is due right now. Runs in the scheduler (all tenants). */
     public function sendDue(): int
@@ -43,7 +46,13 @@ class FollowUpService
             ->limit(200)
             ->get();
 
+        $planOk = []; // tenant_id → has active plan (per-run cache)
+
         foreach ($candidates as $conversation) {
+            // No active plan → skip this tenant's follow-up nudges.
+            if (! ($planOk[$conversation->tenant_id] ??= $this->plans->hasActivePlan($conversation->tenant_id))) {
+                continue;
+            }
             try {
                 if ($this->sendIfDue($conversation)) {
                     $sent++;

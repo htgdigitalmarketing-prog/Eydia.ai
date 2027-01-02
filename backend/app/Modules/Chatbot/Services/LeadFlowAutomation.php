@@ -30,7 +30,10 @@ use Illuminate\Support\Str;
  */
 class LeadFlowAutomation
 {
-    public function __construct(private readonly WhatsAppMessageService $messages) {}
+    public function __construct(
+        private readonly WhatsAppMessageService $messages,
+        private readonly \App\Modules\Billing\Services\PlanLimitService $plans,
+    ) {}
 
     /**
      * Queue the time-based follow-ups for the branch a lead just took. Called
@@ -193,7 +196,13 @@ class LeadFlowAutomation
             ->limit($limit)
             ->get();
 
+        $planOk = []; // tenant_id → has active plan (per-run cache)
+
         foreach ($tasks as $task) {
+            // No active plan → skip this tenant's drip follow-ups.
+            if (! ($planOk[$task->tenant_id] ??= $this->plans->hasActivePlan($task->tenant_id))) {
+                continue;
+            }
             try {
                 $sent += $this->sendOne($task) ? 1 : 0;
             } catch (\Throwable $e) {

@@ -28,6 +28,14 @@ class FollowUpTest extends TestCase
 
         $tenant = Tenant::create(['name' => 'Acme', 'slug' => 'acme', 'status' => 'active']);
         $this->tenantId = $tenant->id;
+        // Follow-ups only run for tenants with an active plan.
+        \App\Models\Subscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => \App\Models\Plan::factory()->create()->id,
+            'status' => 'active',
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+        ]);
         $this->phone = WhatsappPhoneNumber::factory()->create(['tenant_id' => $tenant->id]);
     }
 

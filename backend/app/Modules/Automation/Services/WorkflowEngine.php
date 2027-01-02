@@ -28,13 +28,21 @@ class WorkflowEngine
     /** Hard ceiling on nodes visited in a single pass — stops accidental loops. */
     private const MAX_STEPS = 100;
 
-    public function __construct(private readonly WhatsAppMessageService $messages) {}
+    public function __construct(
+        private readonly WhatsAppMessageService $messages,
+        private readonly \App\Modules\Billing\Services\PlanLimitService $plans,
+    ) {}
 
     /**
      * Begin a fresh run at the workflow's entry (trigger) node.
      */
     public function startExecution(Workflow $workflow, Contact $contact, ?Conversation $conversation, array $context = []): ?WorkflowExecution
     {
+        // No active plan → automations do not run for this tenant.
+        if (! $this->plans->hasActivePlan($workflow->tenant_id)) {
+            return null;
+        }
+
         $entry = $workflow->nodes()->where('is_entry', true)->first();
         if (! $entry) {
             return null;
@@ -65,6 +73,11 @@ class WorkflowEngine
     public function resume(WorkflowExecution $execution, array $extra = []): void
     {
         if (! in_array($execution->status, ['waiting', 'running'], true)) {
+            return;
+        }
+
+        // No active plan → paused runs stay parked until the tenant renews.
+        if (! $this->plans->hasActivePlan($execution->tenant_id)) {
             return;
         }
 

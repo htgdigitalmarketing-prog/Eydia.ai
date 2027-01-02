@@ -24,6 +24,7 @@ class GbpAutomationRunner
         private readonly GbpAiService $ai,
         private readonly CreditService $credits,
         private readonly GoogleGbpProvider $provider,
+        private readonly \App\Modules\Billing\Services\PlanLimitService $plans,
     ) {
     }
 
@@ -33,6 +34,13 @@ class GbpAutomationRunner
     public function run(GbpAutomation $a): array
     {
         $result = ['replies' => 0, 'posts' => 0, 'images' => 0, 'skipped' => null];
+
+        // No active plan → no automated review replies or posts for this tenant.
+        if (! $this->plans->hasActivePlan($a->tenant_id)) {
+            $result['skipped'] = 'plan_expired';
+
+            return $result;
+        }
 
         // Nothing AI can do without a configured provider — say so clearly.
         if (($a->auto_review_replies || $a->auto_posts) && ! $this->ai->configured()) {

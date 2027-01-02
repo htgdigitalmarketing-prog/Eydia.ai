@@ -18,12 +18,24 @@ class PublishDueGbpContent extends Command
     protected $signature = 'gbp:publish-due';
     protected $description = 'Publish scheduled Google Business Profile posts & photos that are now due';
 
-    public function handle(GoogleGbpProvider $provider): int
+    /** @var array<int,bool> tenant_id → has active plan (per-run cache) */
+    private array $planOk = [];
+
+    public function handle(GoogleGbpProvider $provider, \App\Modules\Billing\Services\PlanLimitService $plans): int
     {
+        $this->plans = $plans;
         $this->publishPosts($provider);
         $this->publishPhotos($provider);
 
         return self::SUCCESS;
+    }
+
+    private \App\Modules\Billing\Services\PlanLimitService $plans;
+
+    /** No active plan → leave the row SCHEDULED so it publishes after renewal. */
+    private function planActive(int $tenantId): bool
+    {
+        return $this->planOk[$tenantId] ??= $this->plans->hasActivePlan($tenantId);
     }
 
     private function connection(int $tenantId): ?Integration
@@ -46,6 +58,9 @@ class PublishDueGbpContent extends Command
             ->limit(50)->get();
 
         foreach ($due as $post) {
+            if (! $this->planActive($post->tenant_id)) {
+                continue;
+            }
             $integration = $this->connection($post->tenant_id);
             if (! $integration || ! $post->location?->google_location_id) {
                 continue; // stays SCHEDULED until the tenant connects / adds a location
@@ -77,6 +92,9 @@ class PublishDueGbpContent extends Command
             ->limit(50)->get();
 
         foreach ($due as $photo) {
+            if (! $this->planActive($photo->tenant_id)) {
+                continue;
+            }
             $integration = $this->connection($photo->tenant_id);
             if (! $integration || ! $photo->location?->google_location_id) {
                 continue;

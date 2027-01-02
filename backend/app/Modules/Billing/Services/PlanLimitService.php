@@ -48,6 +48,17 @@ class PlanLimitService
         return $sub->plan;
     }
 
+    /**
+     * True when the tenant currently has an active (non-expired) plan. Used by
+     * background workers (chatbot auto-reply, workflow automations, GBP review
+     * replies, scheduled posts) that run outside the HTTP `plan` middleware and
+     * must stop serving a tenant once its subscription has expired.
+     */
+    public function hasActivePlan(int $tenantId): bool
+    {
+        return $this->planFor($tenantId) !== null;
+    }
+
     /** Numeric limit for a key. null return = unlimited. */
     public function limit(int $tenantId, string $key): ?int
     {

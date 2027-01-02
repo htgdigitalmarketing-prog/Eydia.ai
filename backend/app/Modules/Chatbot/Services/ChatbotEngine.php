@@ -26,6 +26,7 @@ class ChatbotEngine
         private readonly AiReplyService $ai,
         private readonly LeadFlowAutomation $leadFlow,
         private readonly WebsiteBuilderBot $websiteBuilder,
+        private readonly \App\Modules\Billing\Services\PlanLimitService $plans,
     ) {}
 
     public function handleInbound(
@@ -36,6 +37,15 @@ class ChatbotEngine
         ?string $body,
         ?Message $message = null
     ): void {
+        // No active plan → the AI chatbot stays silent. A tenant whose
+        // subscription has lapsed should not get automated replies until they
+        // renew (this runs from the WhatsApp webhook, outside the HTTP `plan`
+        // middleware, so the gate has to live here).
+        if (! $this->plans->hasActivePlan($phone->tenant_id)) {
+            Log::info('chatbot: skipped — tenant has no active plan', ['tenant' => $phone->tenant_id]);
+            return;
+        }
+
         // Any inbound message is a fresh reply, so the pending lead-flow nudge/
         // drip for this chat is dropped — the clock resets (marketing doc §3).
         try {

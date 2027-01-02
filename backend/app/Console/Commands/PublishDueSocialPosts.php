@@ -18,7 +18,7 @@ class PublishDueSocialPosts extends Command
     protected $signature = 'social:publish-due';
     protected $description = 'Publish scheduled Facebook/Instagram posts that are now due';
 
-    public function handle(MetaSocialService $meta): int
+    public function handle(MetaSocialService $meta, \App\Modules\Billing\Services\PlanLimitService $plans): int
     {
         $due = SocialPost::withoutGlobalScopes()
             ->where('status', 'scheduled')
@@ -31,7 +31,16 @@ class PublishDueSocialPosts extends Command
             return self::SUCCESS;
         }
 
+        $planOk = []; // tenant_id → bool (cache one lookup per tenant per run)
+
         foreach ($due as $post) {
+            // No active plan → leave the post scheduled (not failed) so it
+            // publishes once the tenant renews, but do not publish now.
+            $ok = $planOk[$post->tenant_id] ??= $plans->hasActivePlan($post->tenant_id);
+            if (! $ok) {
+                continue;
+            }
+
             $conn = SocialConnection::withoutGlobalScopes()
                 ->where('tenant_id', $post->tenant_id)
                 ->first();
