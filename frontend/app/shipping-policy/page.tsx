@@ -1,6 +1,10 @@
+import { LandingHeader, LandingFooter } from "@/components/landing-kit";
+
 export default function ShippingPolicy() {
   return (
-    <div style={{ maxWidth: 800, margin: "0 auto", padding: "40px 20px", fontFamily: "system-ui, sans-serif", lineHeight: 1.7, color: "#333" }}>
+    <div className="lp" style={{ background: "#faf9ff", minHeight: "100vh" }}>
+      <LandingHeader />
+      <div className="legal" style={{ maxWidth: 820, margin: "0 auto", padding: "48px 20px 64px", fontFamily: "'Hind', system-ui, sans-serif", lineHeight: 1.7, color: "#3d3866" }}>
       <h1 style={{ fontSize: 28, fontWeight: 600, marginBottom: 8 }}>Shipping Policy</h1>
       <p style={{ color: "#666", marginBottom: 32 }}>Last updated: September 12, 2026</p>
 
@@ -15,6 +19,8 @@ export default function ShippingPolicy() {
 
       <h2 style={{ fontSize: 20, fontWeight: 600, marginTop: 32 }}>Contact</h2>
       <p>For any questions: <strong>heltogtechnologies@gmail.com</strong></p>
+      </div>
+      <LandingFooter />
     </div>
   );
 }

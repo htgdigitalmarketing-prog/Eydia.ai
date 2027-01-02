@@ -103,33 +103,37 @@ export function LandingHeader({ active }: { active?: string }) {
   useEffect(() => { setLoggedIn(!!getToken()); }, []);
 
   return (
-    <header className="lph-head" style={{ position: "sticky", top: 0, zIndex: 200, background: "#fff", backdropFilter: "saturate(180%) blur(6px)", borderBottom: "1px solid #eef1f6" }}>
-      <div className="lph-head-in">
-        <Link href="/" className="lph-brand"><img src="/eydia-logo.png" alt="Eydia.ai" /></Link>
-        <nav className="lph-nav">
+    <header className="ex-head">
+      <div className="ex-head-in">
+        <Link href="/" className="ex-head-brand" aria-label="Eydia.ai home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/eydia-logo.png" alt="Eydia.ai" />
+        </Link>
+        <nav className="ex-head-nav">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href}
-              style={active === n.href ? { color: "var(--primary, #2160ef)", fontWeight: 700 } : undefined}>
-              {n.label}
-            </Link>
+            <Link key={n.href} href={n.href} className={active === n.href ? "on" : undefined}>{n.label}</Link>
           ))}
-          <span className="lph-nav-badges"><StoreBadges compact /></span>
-          <Link href={loggedIn ? "/dashboard" : "/login"} className="lph-btn lph-btn-grad lph-btn-sm">
-            {loggedIn ? "Open app" : "Login"}
-          </Link>
-          <button className="lph-burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? "✕" : "☰"}
-          </button>
         </nav>
+        <div className="ex-head-cta">
+          <Link href={loggedIn ? "/dashboard" : "/login"} className="ex-head-login">{loggedIn ? "Open app" : "Login"}</Link>
+          <Link href={loggedIn ? "/dashboard" : "/pricing"} className="ex-btn ex-btn-purple" style={{ padding: "9px 18px", fontSize: 15 }}>
+            {loggedIn ? "Dashboard" : "Choose a plan"}
+          </Link>
+          <button className="ex-burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? "✕ Close" : "☰ Menu"}
+          </button>
+        </div>
       </div>
-      <nav className={`lph-mnav ${open ? "open" : ""}`}>
+      <nav className={`ex-mnav ${open ? "open" : ""}`}>
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
-            style={active === n.href ? { color: "var(--primary, #2160ef)" } : undefined}>
-            {n.label}
-          </Link>
+            style={active === n.href ? { color: "var(--ex-purple)" } : undefined}>{n.label}</Link>
         ))}
-        <div style={{ paddingTop: 10 }}><StoreBadges /></div>
+        <div className="ex-mnav-cta">
+          <Link href={loggedIn ? "/dashboard" : "/login"} onClick={() => setOpen(false)} className="ex-btn ex-btn-ghost" style={{ flex: 1 }}>{loggedIn ? "Open app" : "Login"}</Link>
+          <Link href={loggedIn ? "/dashboard" : "/pricing"} onClick={() => setOpen(false)} className="ex-btn ex-btn-purple" style={{ flex: 1 }}>Choose a plan</Link>
+        </div>
+        <div style={{ paddingTop: 12 }}><StoreBadges /></div>
       </nav>
     </header>
   );
@@ -149,15 +153,14 @@ export function LandingFooter() {
   return (
     <>
       <WhatsAppWidget />
-      <footer className="lph-foot2">
-        <div className="lph-wrap lph-foot2-grid">
+      <footer className="ex-foot">
+        <div className="ex-foot-in ex-foot-grid">
           {/* Brand + content + social + apps */}
-          <div className="lph-foot2-brand">
-            <Link href="/" style={{ display: "inline-block" }}><img src="/eydia-logo.png" alt="Eydia.ai" style={{ height: 52 }} /></Link>
-            <p style={{ color: "rgba(255,255,255,.72)", fontSize: 13.5, lineHeight: 1.65, margin: "12px 0 16px", maxWidth: 320 }}>
-              Eydia helps local &amp; multi-location businesses manage Google reviews, WhatsApp conversations and leads from one AI-powered dashboard — get found, reply fast and convert more.
-            </p>
-            <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+          <div className="ex-foot-brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <Link href="/" style={{ display: "inline-block" }}><img src="/eydia-logo.png" alt="Eydia.ai" /></Link>
+            <p>Eydia helps local Indian businesses manage Google reviews, WhatsApp conversations and leads from one AI-powered dashboard — get found, reply fast and convert more.</p>
+            <div className="ex-foot-soc" style={{ marginBottom: 16 }}>
               <a href={site.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" style={social}><FbIcon /></a>
               <a href={site.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" style={social}><IgIcon /></a>
               <a href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" style={social}>
@@ -167,40 +170,39 @@ export function LandingFooter() {
             <StoreBadges />
           </div>
 
-          <div className="lph-foot2-col">
-            <h4>Features</h4>
-            <Link href="/whatsapp-marketing">WhatsApp Marketing</Link>
+          <div className="ex-foot-col">
+            <h4>Product</h4>
+            <Link href="/whatsapp-marketing">WhatsApp</Link>
             <Link href="/google-business-profile">Google Reviews</Link>
-            <Link href="/features">All Features</Link>
+            <Link href="/features">All features</Link>
             <Link href="/pricing">Pricing</Link>
           </div>
 
-          <div className="lph-foot2-col">
+          <div className="ex-foot-col">
             <h4>Company</h4>
-            <Link href="/about">About Us</Link>
-            <Link href="/our-work">Our Work</Link>
-            <Link href="/contact">Contact Us</Link>
-            <Link href="/#clients">Our Clients</Link>
+            <Link href="/about">About us</Link>
+            <Link href="/our-work">Our work</Link>
+            <Link href="/contact">Contact us</Link>
           </div>
 
-          <div className="lph-foot2-col">
-            <h4>Pages</h4>
-            <Link href="/terms">Terms &amp; Conditions</Link>
-            <Link href="/privacy">Privacy Policy</Link>
-            <Link href="/pricing-policy">Pricing Policy</Link>
-            <Link href="/cancellation-policy">Cancellation / Refund</Link>
-            <Link href="/shipping-policy">Shipping Policy</Link>
+          <div className="ex-foot-col">
+            <h4>Policies</h4>
+            <Link href="/cancellation-policy">Cancellation &amp; refund</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/pricing-policy">Pricing policy</Link>
+            <Link href="/shipping-policy">Shipping</Link>
           </div>
 
-          <div className="lph-foot2-col">
-            <h4>Contact Us</h4>
+          <div className="ex-foot-col">
+            <h4>Contact</h4>
             <a href={`mailto:${site.email}`}>✉ {site.email}</a>
             <a href={`tel:${site.phone.replace(/\s/g, "")}`}>📞 {site.phone}</a>
             <a href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener noreferrer">💬 WhatsApp us</a>
             <span style={{ color: "rgba(255,255,255,.72)", fontSize: 13, lineHeight: 1.6, display: "block", marginTop: 4 }}>📍 {site.address}</span>
           </div>
         </div>
-        <div className="lph-foot2-bottom">
+        <div className="ex-foot-bottom">
           <span>© {year} Eydia.ai · All rights reserved.</span>
           <span style={{ opacity: .75 }}>Automate · Engage · Grow</span>
         </div>

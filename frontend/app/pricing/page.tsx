@@ -41,7 +41,7 @@ export default function PricingPage() {
   const [cycle, setCycle] = useState<string>("");
   const [loggedIn, setLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
-  const grad = "linear-gradient(120deg,#16b6f2 0%,#2160ef 40%,#6a22f0 78%,#ad17e6 100%)";
+  const grad = "linear-gradient(120deg,#6a3cf0 0%,#4322d0 58%,#2a2361 100%)";
 
   useEffect(() => {
     setLoggedIn(!!getToken());
@@ -79,7 +79,7 @@ export default function PricingPage() {
   const focusLabel = focus === "whatsapp" ? "WhatsApp Marketing" : focus === "gbp" ? "Google Reviews / GBP" : "";
 
   return (
-    <div style={{ background: "#f6f7fb", color: "#0f1b2d", fontFamily: "Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif", minHeight: "100vh" }}>
+    <div style={{ background: "#f6f7fb", color: "#17123f", fontFamily: "'Hind',Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif", minHeight: "100vh" }}>
       <style>{`
         .pr-wrap{max-width:1040px;margin:0 auto;padding:0 20px;}
         .pr-card{background:#fff;border:1px solid #eceef6;border-radius:20px;}
@@ -95,17 +95,17 @@ export default function PricingPage() {
           {offer?.active && (
             <div style={{ display: "inline-flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,.16)", border: "1px solid rgba(255,255,255,.3)", borderRadius: 999, padding: "7px 16px", marginBottom: 14, fontSize: 13.5, fontWeight: 800 }}>
               ⚡ {offer.label || "LAUNCH PRICE — LIMITED TIME"}
-              {offer.ends_at && <span style={{ background: "#fff", color: "#2160ef", borderRadius: 999, padding: "2px 10px" }}>ENDS IN <Countdown endsAt={offer.ends_at} /></span>}
+              {offer.ends_at && <span style={{ background: "#fff", color: "#4322d0", borderRadius: 999, padding: "2px 10px" }}>ENDS IN <Countdown endsAt={offer.ends_at} /></span>}
             </div>
           )}
           <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", opacity: .85 }}>Plans &amp; pricing</div>
-          <h1 style={{ fontSize: 40, fontWeight: 900, margin: "8px 0 10px", letterSpacing: "-.02em" }}>Your next stage of growth starts here</h1>
+          <h1 style={{ fontSize: 42, fontWeight: 800, fontFamily: "'Baloo 2',sans-serif", margin: "8px 0 10px", letterSpacing: "-.01em" }}>Your next stage of growth starts here</h1>
           <p style={{ opacity: .93, maxWidth: 560, margin: "0 auto 22px" }}>Start with Google visibility or put all three Eydia AI agents to work. Cancel anytime.</p>
           <div style={{ display: "inline-flex", background: "rgba(255,255,255,.16)", borderRadius: 999, padding: 4, gap: 4, flexWrap: "wrap" }}>
             {cycles.map((c) => (
               <button key={c.key} onClick={() => setCycle(c.key)} style={{
                 border: "none", cursor: "pointer", padding: "9px 18px", borderRadius: 999, fontSize: 13.5, fontWeight: 800,
-                background: cycle === c.key ? "#fff" : "transparent", color: cycle === c.key ? "#2160ef" : "#fff",
+                background: cycle === c.key ? "#fff" : "transparent", color: cycle === c.key ? "#4322d0" : "#fff",
               }}>
                 {c.label}{c.discount_percent > 0 && <span style={{ fontSize: 11, marginLeft: 5, color: cycle === c.key ? "#16a34a" : "#dff7e6" }}>−{c.discount_percent}%</span>}
               </button>
@@ -117,9 +117,9 @@ export default function PricingPage() {
       <section style={{ padding: "40px 0 60px", marginTop: -40 }}>
         <div className="pr-wrap">
           {focus && focusLabel && (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #dbe4ff", borderRadius: 14, padding: "12px 18px", marginBottom: 18 }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: "#1f2b45" }}>⭐ Showing your <span style={{ color: "#2160ef" }}>{focusLabel}</span> plan</span>
-              <button onClick={() => setFocus("")} style={{ border: "1px solid #dbe4ff", background: "#eef1ff", color: "#2160ef", borderRadius: 10, padding: "7px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>View all plans</button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #d5d2ee", borderRadius: 14, padding: "12px 18px", marginBottom: 18 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#1f2b45" }}>⭐ Showing your <span style={{ color: "#4322d0" }}>{focusLabel}</span> plan</span>
+              <button onClick={() => setFocus("")} style={{ border: "1px solid #d5d2ee", background: "#ecebff", color: "#4322d0", borderRadius: 10, padding: "7px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>View all plans</button>
             </div>
           )}
           {loading ? (
@@ -137,7 +137,7 @@ export default function PricingPage() {
                 return (
                   <div key={p.id} className="pr-card" style={{
                     padding: 26, position: "relative", transition: "all .25s",
-                    ...(featured ? { border: "2px solid #2160ef", boxShadow: "0 20px 50px rgba(33,96,239,.12)" } : {}),
+                    ...(featured ? { border: "2px solid #4322d0", boxShadow: "0 20px 50px rgba(67,34,208,.12)" } : {}),
                     ...(focus && !focused ? { filter: "blur(2.5px) grayscale(.4)", opacity: .45, transform: "scale(.97)", pointerEvents: "none" } : {}),
                     ...(focus && focused ? { transform: "scale(1.02)" } : {}),
                   }}>
@@ -156,7 +156,7 @@ export default function PricingPage() {
                       </div>
                     )}
                     <div style={{ fontSize: 12, color: "#9aa3b5" }}>incl. GST · cancel anytime</div>
-                    <Link href={start} className="pr-btn" style={{ width: "100%", marginTop: 16, padding: "12px", ...(featured ? { background: grad, color: "#fff" } : { background: "#eef1ff", color: "#2160ef" }) }}>{total === 0 ? "Start free" : "Get started"} →</Link>
+                    <Link href={start} className="pr-btn" style={{ width: "100%", marginTop: 16, padding: "12px", ...(featured ? { background: grad, color: "#fff" } : { background: "#ecebff", color: "#4322d0" }) }}>{total === 0 ? "Start free" : "Get started"} →</Link>
                     <div style={{ marginTop: 18, display: "grid", gap: 9 }}>
                       {on.map((f) => (
                         <div key={f} style={{ display: "flex", gap: 9, alignItems: "center", fontSize: 13.5 }}><span style={{ color: "#16a34a", fontWeight: 900 }}>✓</span>{f}</div>

@@ -1672,11 +1672,13 @@ a:hover { text-decoration: underline; }
    Palette: navy #17123f · purple #4322d0 · yellow #ffc42e · lavender #ecebff
             · green #0a6b42. Self-contained; does not touch app/dashboard.
    ======================================================================== */
-.exh {
+:root {
   --ex-navy: #17123f; --ex-navy-2: #2a2361; --ex-purple: #4322d0; --ex-purple-d: #2c1496;
   --ex-yellow: #ffc42e; --ex-yellow-s: #fff1cc; --ex-lav: #ecebff; --ex-lav-2: #e1dffb;
   --ex-line: #d5d2ee; --ex-line-2: #cfcbf7; --ex-green: #0a6b42; --ex-green-bg: #e3f5e8;
   --ex-green-b: #cdebd5; --ex-muted: #4d4878; --ex-muted-2: #6b6693;
+}
+.exh {
   background: #fff; color: var(--ex-navy);
   font-family: 'Hind', 'Inter', system-ui, sans-serif; font-size: 16px; line-height: 1.6;
 }
@@ -1850,3 +1852,97 @@ a:hover { text-decoration: underline; }
   .ex-verts { grid-template-columns: 1fr; }
   .ex-job, .ex-team { padding: 22px; }
 }
+
+/* ---------- New landing header / footer (friendly redesign) ---------- */
+.ex-head { position: sticky; top: 0; z-index: 200; background: rgba(255,255,255,.92); backdrop-filter: saturate(180%) blur(8px); border-bottom: 1px solid var(--ex-lav); }
+.ex-head-in { max-width: 1140px; margin: 0 auto; padding: 11px 22px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.ex-head-brand { display: inline-flex; align-items: center; }
+.ex-head-brand img { height: 42px; width: auto; display: block; }
+.ex-head-nav { display: flex; align-items: center; gap: 24px; }
+.ex-head-nav a { font-family: 'Hind', sans-serif; color: var(--ex-muted); font-size: 15px; font-weight: 600; text-decoration: none; transition: color .12s; }
+.ex-head-nav a:hover { color: var(--ex-purple); }
+.ex-head-nav a.on { color: var(--ex-purple); font-weight: 700; }
+.ex-head-cta { display: flex; align-items: center; gap: 10px; }
+.ex-head-login { font-family: 'Baloo 2', sans-serif; font-weight: 700; color: var(--ex-navy); text-decoration: none; font-size: 15px; padding: 9px 8px; }
+.ex-head-login:hover { color: var(--ex-purple); }
+.ex-burger { display: none; background: none; border: none; cursor: pointer; font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 15px; color: var(--ex-navy); padding: 9px 12px; border-radius: 10px; }
+.ex-mnav { display: none; }
+@media (max-width: 1000px) {
+  .ex-head-nav { display: none; }
+  .ex-burger { display: inline-flex; align-items: center; gap: 6px; }
+  .ex-mnav.open { display: flex; flex-direction: column; background: #fff; border-bottom: 1px solid var(--ex-lav); padding: 8px 22px 16px; }
+  .ex-mnav.open > a { padding: 12px 2px; font-family: 'Hind', sans-serif; font-size: 16px; font-weight: 600; color: var(--ex-navy); text-decoration: none; border-bottom: 1px solid var(--ex-lav); }
+  .ex-mnav.open > .ex-mnav-cta { display: flex; gap: 10px; padding-top: 14px; border: none; }
+}
+
+/* Footer */
+.ex-foot { background: var(--ex-navy); color: #fff; padding: 54px 0 0; }
+.ex-foot-in { max-width: 1140px; margin: 0 auto; padding: 0 22px; }
+.ex-foot-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr 1.1fr; gap: 30px; padding-bottom: 34px; }
+.ex-foot-brand img { height: 44px; width: auto; display: block; margin-bottom: 14px; filter: brightness(0) invert(1); }
+.ex-foot-brand p { color: rgba(255,255,255,.72); font-size: 14px; line-height: 1.6; max-width: 280px; margin: 0 0 14px; }
+.ex-foot-soc { display: flex; gap: 10px; }
+.ex-foot-soc a { width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; transition: background .12s; }
+.ex-foot-soc a:hover { background: var(--ex-purple); }
+.ex-foot-col h4 { font-family: 'Baloo 2', sans-serif; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: #fff; margin: 4px 0 12px; }
+.ex-foot-col a { display: block; color: rgba(255,255,255,.72); font-size: 14px; text-decoration: none; padding: 6px 0; transition: color .12s; }
+.ex-foot-col a:hover { color: var(--ex-yellow); }
+.ex-foot-bottom { border-top: 1px solid rgba(255,255,255,.1); padding: 18px 22px; max-width: 1140px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: rgba(255,255,255,.66); }
+@media (max-width: 920px) { .ex-foot-grid { grid-template-columns: 1fr 1fr; } .ex-foot-brand { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .ex-foot-grid { grid-template-columns: 1fr; } }
+
+/* ===== Legacy landing (.lph- / .lp-) re-skin → friendly redesign ===== */
+/* Body font on landing surfaces */
+.lph-wrap, .lph-sec, .lph-hero, .lph-cta-wrap, .lph-clients,
+.lp-wrap, .lp-section, .lp-hero, .lp-trust, .lp-topbar { font-family: 'Hind', 'Inter', system-ui, sans-serif; }
+
+/* Headings → Baloo 2, navy */
+.lph-h1, .lph-h2, .lph-cta h2, .lph-pillar h3, .lph-feat h3, .lph-step h3,
+.lp-h1, .lp-h2, .lp-demo h2, .lp-demo-success h3 {
+  font-family: 'Baloo 2', sans-serif !important; letter-spacing: -.01em; color: var(--ex-navy);
+}
+.lph-cta h2 { color: #fff; }
+.lph-h1, .lp-h1 { font-weight: 800; }
+
+/* Eyebrows / kickers / pills → purple (via the --accent remap above, so inline
+   light colours on dark hero bands still win — no !important here). */
+.lph-pill { color: var(--ex-purple) !important; background: var(--ex-lav); border-radius: 999px; padding: 6px 14px; }
+
+/* Accent text */
+.lp-h1 .accent, .lph-h1 .accent, .lph-h1 .lph-grad, .accent { color: var(--ex-purple) !important; -webkit-text-fill-color: currentColor; background: none !important; }
+
+/* Buttons → Baloo; primary solid purple */
+.lph-btn, .lp-btn { font-family: 'Baloo 2', sans-serif; }
+.lph-btn-grad, .lp-btn-primary { background: var(--ex-purple) !important; box-shadow: 0 10px 22px rgba(67,34,208,.26) !important; }
+.lph-btn-grad:hover, .lp-btn-primary:hover { background: var(--ex-purple-d) !important; }
+.lph-btn-outline, .lp-btn-outline { border-color: var(--ex-line) !important; color: var(--ex-purple) !important; }
+.lph-btn-white, .lp-btn-light { color: var(--ex-purple) !important; }
+
+/* Hero + alternating sections → lavender, flat (no AI glow) */
+.lph-hero, .lp-hero { background: var(--ex-lav) !important; }
+.lph-sec-soft { background: var(--ex-lav) !important; }
+.lph-hero-glow { display: none !important; }
+.lph-cta { background: var(--ex-navy) !important; box-shadow: 0 20px 50px rgba(23,18,63,.3) !important; }
+
+/* Hover / highlight accents → purple */
+.lph-feat:hover, .lph-pillar:hover, .lph-plan.pop { border-color: var(--ex-purple) !important; box-shadow: 0 16px 38px rgba(67,34,208,.14) !important; }
+.lph-mock-stat b, .lph-plan-name, .lp-rating-score .stars { color: var(--ex-purple); }
+.lp-radio.active { border-color: var(--ex-purple) !important; background: var(--ex-lav) !important; }
+.lp-input:focus { border-color: var(--ex-purple) !important; box-shadow: 0 0 0 3px rgba(67,34,208,.14) !important; }
+
+/* Scoped token remap: recolor legacy landing accents to the new purple palette
+   (dashboard lives outside .lph/.lp, so its --accent is untouched). */
+.lph, .lp, .auth-wrap {
+  --accent: #4322d0;
+  --accent-dark: #2c1496;
+  --brand-grad: linear-gradient(120deg, #6a3cf0 0%, #4322d0 58%, #2a2361 100%);
+  --brand-grad-rev: linear-gradient(120deg, #2a2361 0%, #4322d0 48%, #6a3cf0 100%);
+  --lph-grad: linear-gradient(120deg, #6a3cf0 0%, #4322d0 58%, #2a2361 100%);
+  --lph-grad-text: linear-gradient(95deg, #4322d0 0%, #6a3cf0 100%);
+}
+
+/* Legal / policy pages */
+.legal h1 { font-family: 'Baloo 2', sans-serif; font-weight: 800; color: var(--ex-navy); font-size: 34px; letter-spacing: -.01em; margin: 6px 0 6px; }
+.legal h2 { font-family: 'Baloo 2', sans-serif; font-weight: 700; color: var(--ex-navy); font-size: 21px; margin-top: 30px; }
+.legal a { color: var(--ex-purple); }
+.legal strong { color: var(--ex-navy); }

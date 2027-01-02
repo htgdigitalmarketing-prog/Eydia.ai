@@ -1,6 +1,10 @@
+import { LandingHeader, LandingFooter } from "@/components/landing-kit";
+
 export default function PrivacyPolicy() {
   return (
-    <div style={{ maxWidth: 800, margin: "0 auto", padding: "40px 20px", fontFamily: "system-ui, sans-serif", lineHeight: 1.7, color: "#333" }}>
+    <div className="lp" style={{ background: "#faf9ff", minHeight: "100vh" }}>
+      <LandingHeader />
+      <div className="legal" style={{ maxWidth: 820, margin: "0 auto", padding: "48px 20px 64px", fontFamily: "'Hind', system-ui, sans-serif", lineHeight: 1.7, color: "#3d3866" }}>
       <h1 style={{ fontSize: 28, fontWeight: 600, marginBottom: 8 }}>Privacy Policy</h1>
       <p style={{ color: "#666", marginBottom: 32 }}>Last updated: November 5, 2026</p>
 
@@ -64,6 +68,8 @@ export default function PrivacyPolicy() {
         <li><a href="/shipping-policy" style={{ color: "#2563eb" }}>Shipping Policy</a></li>
         <li><a href="/cancellation-policy" style={{ color: "#2563eb" }}>Cancellation and Refund Policy</a></li>
       </ul>
+      </div>
+      <LandingFooter />
     </div>
   );
 }
