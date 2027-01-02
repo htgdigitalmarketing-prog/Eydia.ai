@@ -1689,7 +1689,7 @@ a:hover { text-decoration: underline; }
 .ex-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--ex-purple); font-family: 'Hind', sans-serif; }
 .ex-h2 { font-size: 38px; line-height: 1.12; margin: 6px 0 0; font-weight: 800; }
 .ex-lead { font-size: 17px; color: var(--ex-muted); line-height: 1.6; }
-.ex-mark { background: var(--ex-yellow); border-radius: 6px; padding: 0 .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ex-mark { background-image: linear-gradient(var(--ex-yellow), var(--ex-yellow)); background-repeat: no-repeat; background-position: 0 92%; background-size: 100% 40%; padding: 0 .06em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 /* Buttons */
 .ex-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
